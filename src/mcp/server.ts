@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { registerRecentRunTools } from './recent-runs.js';
 import type { DataStore } from '../core/engine.js';
 import { searchStoreAdvanced } from '../core/engine.js';
 import {
@@ -103,6 +104,8 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
       ].join('\n'),
     },
   );
+
+  registerRecentRunTools(mcp);
 
   // Tool: search_tasks (tasks only)
   mcp.registerTool(
