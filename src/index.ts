@@ -11,6 +11,7 @@ async function bootstrap() {
     console.log('Usage: mechanic-mcp (runs MCP server on stdio)');
     console.log('Environment: MECHANIC_DATA_PATH (defaults to dist/data with bundled index/records).');
     console.log('Tools: search_tasks, search_docs, get_task, get_doc, similar_tasks, refresh_index.');
+    console.log('Set MECHANIC_SHOP_DOMAIN and MECHANIC_DEBUG_TOKEN to enable list_recent_task_runs, trace_task_run, and inspect_task_run_step.');
     process.exit(0);
   }
 

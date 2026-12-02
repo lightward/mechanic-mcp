@@ -64,4 +64,6 @@ Mechanic MCP server for the task library and docs. Built for writing and customi
 
 To enable shop tools on your local stdio server, supply `MECHANIC_SHOP_DOMAIN` and `MECHANIC_DEBUG_TOKEN` in the server process environment. Create the token with **Recent runs only** in Mechanic Settings → API tokens. Keep the secret out of prompts and source control. The public docs and library tools work without these settings.
 
-Ask “Compare the last two runs of Manage memberships” or “Which downstream step failed?” The server can list recent started runs, expand verified branches, and inspect individual event inputs, task logs, action types, and failure summaries. HTTP receipts show the response status. Only the selected shop's Mechanic API receives the credential. Selected run contents are returned to the AI client.
+Ask “Compare the last two runs of Manage memberships” or “Which downstream step failed?” A task with `ok: true` has rendered. Its completion timestamp and direct action counts show whether its actions finished and how many failed. A processed event can still have scheduled child tasks.
+
+Inspect a step for event inputs, task logs, action types, or a failure summary. HTTP receipts show the response status. Shopify action diagnostics are limited to the outcome and a sanitized error category on failure. Only the selected shop's Mechanic API receives the credential. Selected run contents are returned to the AI client.
