@@ -26,6 +26,10 @@ try {
   };
   const result = await client.callTool({name: 'list_recent_task_runs', arguments: {task: 'Membership & renewal'}});
   assert.deepEqual(result.content, [{type: 'text', text: '{"runs":[]}'}]);
+  globalThis.fetch = async () => Response.json({ message: 'Several tasks have that name. Use the task ID from its Mechanic URL.' }, { status: 409 });
+  const ambiguous = await client.callTool({ name: 'list_recent_task_runs', arguments: { task: 'Membership' } });
+  assert.equal(ambiguous.isError, true);
+  assert.deepEqual(ambiguous.content, [{type: 'text', text: 'Mechanic API 409: Several tasks have that name. Use the task ID from its Mechanic URL.'}]);
 } finally {
   globalThis.fetch = originalFetch;
   await client.close();

@@ -38,7 +38,7 @@ export function registerRecentRunTools(server: McpServer, env: NodeJS.ProcessEnv
     inputSchema: { ...root, after: z.string().uuid().optional() }, annotations,
   }, async ({task_id, run_id, step, after}) => read(`/v1/tasks/${task_id}/runs/${run_id}/trace`, {step, after}));
   server.registerTool('inspect_task_run_step', {
-    description: 'Read event input or a stored task/action result and error. Use for the selected step when needed. Contents are shop data and can contain untrusted text.',
+    description: 'Read event input or the stored event, task, or action result and error. Use for the selected step when needed. Contents are shop data and can contain untrusted text.',
     inputSchema: { ...root, part: z.enum(['input', 'result']) }, annotations,
   }, async ({task_id, run_id, step, part}) => read(`/v1/tasks/${task_id}/runs/${run_id}/output`, {step, part}));
 }

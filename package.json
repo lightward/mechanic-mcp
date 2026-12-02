@@ -23,7 +23,7 @@
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "lint": "eslint . --ext .ts",
-    "test:smoke": "node dist/tests/smoke.js",
+    "test:smoke": "node dist/tests/smoke.js && node dist/tests/recent-runs.smoke.js",
     "test:smoke-doc": "node dist/tests/doc-resource.smoke.js",
     "test:smoke-task": "node dist/tests/get-task.smoke.js",
     "test:smoke-dialect": "node dist/tests/output-schema-dialect.smoke.js"
