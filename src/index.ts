@@ -32,6 +32,11 @@ async function bootstrap() {
   // Initial sync happens before serving.
   await refresh();
 
+  const stop = await startMcpServer({
+    getStore: () => store,
+    refresh,
+  });
+
   // Background sync.
   const intervalMs = config.syncIntervalMinutes * 60 * 1000;
   const timer = setInterval(() => {
@@ -39,11 +44,6 @@ async function bootstrap() {
       console.error('Periodic refresh failed', error);
     });
   }, intervalMs);
-
-  const stop = await startMcpServer({
-    getStore: () => store,
-    refresh,
-  });
 
   // Log manifest info if present
   const manifestPath = path.join(config.dataDir, 'manifest.json');

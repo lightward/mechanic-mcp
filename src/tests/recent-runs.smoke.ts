@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerRecentRunTools } from '../mcp/recent-runs.js';
 
 const shop = 'example.myshopify.com';
+const invalidStartup = spawnSync(process.execPath, [fileURLToPath(new URL('../index.js', import.meta.url))], {
+  env: { MECHANIC_SHOP_DOMAIN: shop, MECHANIC_DATA_PATH: process.env.MECHANIC_DATA_PATH },
+  encoding: 'utf8',
+  timeout: 10000,
+  killSignal: 'SIGKILL',
+});
+assert.ifError(invalidStartup.error);
+assert.equal(invalidStartup.status, 1);
+assert.match(invalidStartup.stderr, /Shop debugging requires MECHANIC_DEBUG_TOKEN and a MECHANIC_SHOP_DOMAIN/);
+
 const token = 'local-test-token';
 const server = new McpServer({ name: 'run-tools', version: 'test' });
 registerRecentRunTools(server, { MECHANIC_SHOP_DOMAIN: shop, MECHANIC_DEBUG_TOKEN: token });
