@@ -77,7 +77,7 @@ Example cases for the `basic-form` template
 
 ## Optional shop authoring on staging
 
-All six shop tools are off by default. To opt in, use the local build with Node 22+ on macOS or Linux and a trusted client that presents a human confirmation form. Choose a staging test shop allowlisted for Task authoring. Forms and Functions also require access to the corresponding feature. The separate in-app AI allowlist does not grant shop authoring access.
+All six authoring tools are off by default. To opt in, use the local build with Node 22+ on macOS or Linux and a trusted client that presents a human confirmation form. Choose a staging test shop allowlisted for Task authoring. Forms and Functions also require access to the corresponding feature. The separate in-app AI allowlist does not grant shop authoring access.
 
 **Costs.** The single $10 lifetime staging Claude campaign covers the in-app assistant only. This server makes no model calls. Your MCP host may bill its own model usage separately, outside that cap.
 
@@ -89,7 +89,7 @@ Set these values for this MCP server only.
 | `MECHANIC_SHOP_DOMAIN` | Exact lowercase domain, e.g. `example.myshopify.com` |
 | `MECHANIC_API_TOKEN_FILE` | Absolute path to a regular file you own with mode `0600`, containing the staging API token |
 
-Keep credentials out of prompts, repositories, command arguments and MCP configuration. The server verifies the token and shop before each authoring request, sends the shop header every time, and refuses redirects. Only `https://api-staging.mechanic.dev` is allowed for these calls. Remove `MECHANIC_TASK_AUTHORING` and restart to disable all six shop tools. The documentation and library tools work without these settings.
+Keep credentials out of prompts, repositories, command arguments and MCP configuration. The server verifies the token and shop before each authoring request, sends the shop header every time, and refuses redirects. Only `https://api-staging.mechanic.dev` is allowed for these calls. Remove `MECHANIC_TASK_AUTHORING` and any `MECHANIC_ACTIVATION` opt-in, then restart to disable all shop tools. The documentation and library tools work without these settings.
 
 Use a test shop and synthetic examples. The MCP client and model can see Task code, Form and Function definitions, test inputs, options, previous settings, diagnostics and permissions. Keep customer data and secrets out of them. Use a client that shows the complete confirmation and requires a person to respond. A client that automatically accepts forms defeats this safeguard.
 
@@ -107,11 +107,29 @@ Use a test shop and synthetic examples. The MCP client and model can see Task co
 
 ### Review and limits
 
-A single in-memory review token is shared across the six shop tools in this stdio session. It expires after 15 minutes and is bound to the same credential, shop, resource type and reviewed content. It never goes to the model. Any new shop preview or save attempt consumes the prior review, including failed edits and declined saves. Preview again after a restart.
+A single in-memory review token is shared across the six authoring tools in this stdio session. It expires after 15 minutes and is bound to the same credential, shop, resource type and reviewed content. It never goes to the model. Any new shop preview or save attempt consumes the prior review, including failed edits and declined saves. Preview again after a restart.
 
 For HTTP 409, refresh the current settings and repeat preview and review. For HTTP 429, wait the indicated number of seconds. Writes are never automatically retried. Check the shop after an uncertain save before trying again.
 
 HTTP 422 means the shop has reached its limit for that type. The default Task limit is 100 saved Tasks including disabled ones. Email team@usemechanic.com to request a higher Task limit. The staging API also limits each of Forms and unarchived Function drafts to 100 per shop.
+
+## Separate live changes on staging
+
+**These commands can affect a real shop.** Saving a disabled Task or an inactive draft never runs a live command. To expose these six additional commands, set `MECHANIC_ACTIVATION=staging` alongside `MECHANIC_TASK_AUTHORING=staging` and the shop and token-file settings above. Keep the extra opt-in unset unless you intend to make live changes. Remove it and restart MCP to withdraw live access.
+
+On the staging API the shop must be eligible under both `TASK_AUTHORING_SHOP_IDS` and `ACTIVATION_SHOP_IDS`. Activating a Function also requires `FUNCTION_CLI_PUBLISH_SHOP_IDS`. The client's own model charges remain outside the in-app budget.
+
+| Resource | Turn on | Turn off | Effect |
+| --- | --- | --- | --- |
+| Task | `enable_task` | `disable_task` | Matching events can run real actions. Disabling does not undo previous actions. |
+| Form | `publish_form` | `unpublish_form` | A published Form can collect responses. Unpublishing removes access. |
+| Function | `activate_function` | `deactivate_function` | Applying or removing a rule can change cart or checkout behavior. |
+
+Each command takes only `{ "id": "<saved resource UUID>" }`. Request a specific live change separately. Turning on requires an inactive resource. Turning off requires a live one. The server verifies the staging shop, obtains a fresh five-minute review and shows a human the exact action, shop, ID, name, version, warnings and full settings. Turning something off reviews the currently live version. Confirm only if the client displays the entire review. Use a trusted client that supports native MCP form elicitation and requires a person to check the named approval box. An earlier save, chat message, tool argument or approval cannot authorize this change.
+
+The server verifies the shop again before sending confirmation. The model receives only the target ID, resource type, action, status and live state. The MCP host renders the review and can see the settings. Review tokens stay out of model responses and confirmation forms.
+
+A confirmed result reports the new state. A pending result has `active: null` because the outcome is still unknown. Check Mechanic before any further change. A declined, cancelled or unavailable confirmation sends no live update. Concurrent requests are rejected and the server never retries a change automatically. On 403, check prerequisites and permissions. On 409 or 503, check the current state in Mechanic before considering another review. On 429, respect the reported wait time.
 
 ## For maintainers
 - Bundled data: `dist/data/index.json.gz`, `records.json.gz`, `manifest.json` (users don’t need source repos).

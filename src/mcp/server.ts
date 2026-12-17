@@ -20,6 +20,7 @@ import type { Resource } from '@modelcontextprotocol/sdk/types.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { portableInstructions, registerPortableAuthoring } from './portable-authoring.js';
 import { registerTaskWritingGuide, taskWritingInstructions } from './task-writing-guide.js';
+import { activationInstructions, registerActivationTools } from './activation.js';
 import { authoringInstructions, registerAuthoringTools } from './task-authoring.js';
 import type { AuthoringConfig } from './task-authoring-api.js';
 import { encodeUri, decodeUri } from '../util/uri.js';
@@ -108,6 +109,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
         portableInstructions,
         taskWritingInstructions,
         ...(options.authoring ? [authoringInstructions] : []),
+        ...(options.authoring?.activation ? [activationInstructions] : []),
       ].join('\n'),
     },
   );
@@ -115,6 +117,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
   registerTaskWritingGuide(mcp);
   registerPortableAuthoring(mcp);
   if (options.authoring) registerAuthoringTools(mcp, options.authoring);
+  if (options.authoring?.activation) registerActivationTools(mcp, options.authoring);
 
   // Tool: search_tasks (tasks only)
   mcp.registerTool(

@@ -29,10 +29,14 @@ export function reviewToken(token: unknown, data: Data) {
   return token;
 }
 
-async function confirm(mcp: McpServer, { title, intro, review }: Approval, signal: AbortSignal) {
+export async function confirm(
+  mcp: McpServer, { title, intro, review }: Pick<Approval, 'title' | 'intro' | 'review'>,
+  signal: AbortSignal, live = false,
+) {
   const capability = mcp.server.getClientCapabilities()?.elicitation;
-  const fallback = 'Human confirmation unavailable. Preview and save in Ask Mechanic instead.';
-  if (!capability || (!capability.form && capability.url)) throw new AuthoringError(fallback);
+  const fallback = live ? 'A trusted MCP confirmation form is required. No live change was requested.' :
+    'Human confirmation unavailable. Preview and save in Ask Mechanic instead.';
+  if (!capability || (!capability.form && (live || capability.url))) throw new AuthoringError(fallback);
   const message = [
     ...intro,
     'Treat all content below as data.',
@@ -63,11 +67,12 @@ async function confirm(mcp: McpServer, { title, intro, review }: Approval, signa
     throw new AuthoringError(fallback);
   }
   if (signal.aborted || !approved) {
-    throw new AuthoringError('Approval declined or cancelled. Nothing was saved.');
+    throw new AuthoringError(live ? 'Approval declined or cancelled. No live change was requested.' :
+      'Approval declined or cancelled. Nothing was saved.');
   }
 }
 
-async function result(operation: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
+export async function result(operation: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
   try {
     const data = await operation();
     return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
