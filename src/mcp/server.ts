@@ -18,6 +18,8 @@ import {
 import type { RecordItem, SearchHit } from '../types.js';
 import type { Resource } from '@modelcontextprotocol/sdk/types.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { authoringInstructions, registerAuthoringTools } from './task-authoring.js';
+import type { AuthoringConfig } from './task-authoring-api.js';
 import { encodeUri, decodeUri } from '../util/uri.js';
 
 /**
@@ -75,6 +77,7 @@ export interface McpServerOptions {
   getStore: () => DataStore;
   refresh: () => Promise<void>;
   port?: number;
+  authoring?: AuthoringConfig;
 }
 
 export async function startMcpServer(options: McpServerOptions): Promise<() => Promise<void>> {
@@ -99,10 +102,13 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
         'Always use public URLs: tasks.mechanic.dev/{handle} for tasks, learn.mechanic.dev/{path} for docs. Never cite local repo paths or .md filenames.',
         'Prefer Shopify GraphQL in code examples; REST is deprecated in Mechanic tasks.',
         'Recommend existing library tasks first; build new only if no close match.',
-        'For task code, return subscriptions + script/JS (relevant bits), not full JSON; include the public task URL.',
+        'For library task code, return subscriptions + script/JS (relevant bits), not full JSON; include the public task URL.',
+        ...(options.authoring ? [authoringInstructions] : []),
       ].join('\n'),
     },
   );
+
+  if (options.authoring) registerAuthoringTools(mcp, options.authoring);
 
   // Tool: search_tasks (tasks only)
   mcp.registerTool(
