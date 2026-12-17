@@ -12,7 +12,8 @@ async function bootstrap() {
     console.log('Usage: mechanic-mcp (runs MCP server on stdio)');
     console.log('Environment: MECHANIC_DATA_PATH (defaults to dist/data with bundled index/records).');
     console.log('Tools: search_tasks, search_docs, get_task, get_doc, similar_tasks, refresh_index.');
-    console.log('Optional Task authoring requires explicit staging setup. See README.');
+    console.log('Offline writing guides for Tasks, Forms and Functions. Validate Forms and Functions locally.');
+    console.log('Optional shop previews and saves require explicit staging setup. See README.');
     process.exit(0);
   }
 

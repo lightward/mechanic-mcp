@@ -42,11 +42,46 @@ Mechanic MCP server for the task library and docs. Built for writing and customi
   - `get_doc` (docs only): full markdown.
   - `similar_tasks`: related tasks by tags/subscriptions/title.
   - `refresh_index`: rebuild (not needed for packaged data).
-- Usage notes: cite public URLs (no local paths/.md); prefer GraphQL in code; when sharing code, return subscriptions + script/JS (relevant bits), not full JSON.
+- Usage notes: cite public URLs (no local paths/.md); prefer GraphQL in code; for library tasks, share the subscriptions and relevant script or JavaScript.
 
-## Task authoring on staging
+## Offline writing guides and checks
 
-The two authoring tools are off by default. To opt in, use a trusted MCP client with an interactive confirmation form, Node 22+ on macOS or Linux, an allowlisted staging shop, and this locally built candidate. Set these values for this MCP server only.
+Use the local candidate with a trusted MCP client by setting its command to `node` and its arguments to the absolute path of `dist/index.js`. Build first with Node 22, `npm ci` and `npm run build`. Published clients may still have an earlier tool set.
+
+Use `get_task_writing_guide` for the bundled Task skill. Omit `section` for the guide, use `core` for the short instructions or choose a filename from the returned references. The server verifies the bundled SHA-256 at startup. Each guide reports its version and SHA-256 for comparison with the CLI and Ask Mechanic.
+
+The Form and Function guides and validators work offline without a shop or token. Use synthetic inputs because your MCP client and model see the arguments and reports.
+
+1. Call `get_form_writing_guide` or `get_function_writing_guide` with `{}`. Choose an example using the optional `family` argument, such as `basic-form`, `warranty-request` or `discount` as appropriate. The response includes a guide, schema, example, available families, version and SHA-256.
+2. Ask for a complete portable JSON definition. Pass the serialized definition as the `json` string to the matching validation tool. Keep the expected outcomes unchanged during repairs.
+3. For `validate_form_definition`, optionally add up to 20 synthetic `cases`. Supply answers by field ID. Use `expected.errors` and `expected.visible` for field IDs, and `expected.fields` for the values the form would submit by field key. The report includes visibility, invalid IDs and submitted keys. It omits the submitted answer values. No files are uploaded or submissions sent.
+4. For `validate_function_definition`, save test carts and their expectations in the portable definition. Review each cart result. An inputs-only cart, a pending result or an estimate still needs verification.
+5. Inspect `valid` and each test result separately. A valid import can have no checked examples. Return the checked portable JSON for review in Mechanic. These two validators cannot save a draft to a shop, connect a webhook, approve changes or publish a rule.
+
+Example cases for the `basic-form` template
+
+```json
+[
+  {
+    "name": "Missing email",
+    "answers": {"name": "Example", "message": "Hello"},
+    "expected": {"errors": ["email"]}
+  },
+  {
+    "name": "Complete",
+    "answers": {"name": "Example", "email": "demo@example.com", "message": "Hello"},
+    "expected": {"errors": [], "visible": ["name", "email", "message"]}
+  }
+]
+```
+
+## Optional shop authoring on staging
+
+All six shop tools are off by default. To opt in, use the local build with Node 22+ on macOS or Linux and a trusted client that presents a human confirmation form. Choose a staging test shop allowlisted for Task authoring. Forms and Functions also require access to the corresponding feature. The separate in-app AI allowlist does not grant shop authoring access.
+
+**Costs.** The single $10 lifetime staging Claude campaign covers the in-app assistant only. This server makes no model calls. Your MCP host may bill its own model usage separately, outside that cap.
+
+Set these values for this MCP server only.
 
 | Setting | Value |
 | --- | --- |
@@ -54,17 +89,29 @@ The two authoring tools are off by default. To opt in, use a trusted MCP client 
 | `MECHANIC_SHOP_DOMAIN` | Exact lowercase domain, e.g. `example.myshopify.com` |
 | `MECHANIC_API_TOKEN_FILE` | Absolute path to a regular file you own with mode `0600`, containing the staging API token |
 
-Keep credentials out of prompts, repositories, command arguments and MCP configuration. The server verifies the token and shop before each authoring request, sends the shop header every time, and refuses redirects. Only `https://api-staging.mechanic.dev` is allowed for these calls. Remove `MECHANIC_TASK_AUTHORING` and restart to disable both tools. The documentation and library tools work without these settings.
+Keep credentials out of prompts, repositories, command arguments and MCP configuration. The server verifies the token and shop before each authoring request, sends the shop header every time, and refuses redirects. Only `https://api-staging.mechanic.dev` is allowed for these calls. Remove `MECHANIC_TASK_AUTHORING` and restart to disable all six shop tools. The documentation and library tools work without these settings.
 
-Use a test shop and synthetic examples. The MCP client and model can see Task code, test inputs, options, previous settings, diagnostics and permissions. Keep customer data and secrets out of them. Use a client that shows the complete confirmation and requires a person to respond. A client that automatically accepts forms defeats this safeguard.
+Use a test shop and synthetic examples. The MCP client and model can see Task code, Form and Function definitions, test inputs, options, previous settings, diagnostics and permissions. Keep customer data and secrets out of them. Use a client that shows the complete confirmation and requires a person to respond. A client that automatically accepts forms defeats this safeguard.
+
+### Tasks
 
 1. Call `preview_task` with `{ task }` for a new Task or `{ task, task_id }` to replace a disabled Task by UUID. Provide the entire Task including subscriptions, script, options and synthetic `preview_event_definitions`. Include `expected_actions` on every example. Use `{}` to assert no actions. Cover every subscription.
 2. Compare the returned normalized Task with `before`. Review the script, settings, test results and detected permissions. Preview runs no actions. Preserve the examples during repairs and preview every edit.
 3. Call `save_task_disabled` with the exact **returned** Task and the same optional ID. A person must confirm the full review in the client. Without a trusted form, repeat preview and review in Ask Mechanic. Neither tool can enable a Task.
 
-The server keeps one review token in memory for this stdio session. It expires after 15 minutes and is bound to the same credential, shop, Task and review. It never goes to the model. A new preview, any save attempt (including decline), or restarting the server requires a fresh preview. No shared draft is stored.
+### New Forms and Functions
 
-For HTTP 409, refresh the Task and repeat preview and review. HTTP 422 means this shop has reached its saved task limit (100 by default, including disabled Tasks). Email team@usemechanic.com to request a higher limit. For HTTP 429, wait the indicated number of seconds. Writes are never automatically retried. Check the Task list after any uncertain save before trying again.
+1. Run `preview_form` with `{ json, cases }` or `preview_function` with `{ json }`. Use the same portable JSON string as the offline validator. A Form needs at least one checked synthetic case. A Function needs saved carts with expectations. Every case must match. An imported example still needs verification against shop products.
+2. These tools create **new inactive drafts only**. Remove existing IDs, shop-specific bindings, webhook hints and resource selections. The server runs local checks, sends only the builder definition to staging and checks the returned definition again. Form answers stay local. Function carts are part of the saved definition. Inspect the normalized definition and every result.
+3. Call `save_form_draft` or `save_function_draft` with exactly the same arguments used for preview. A person must confirm the review in the MCP client. Neither tool can update an existing resource, connect a webhook, submit a Form, activate a Function or publish a change.
+
+### Review and limits
+
+A single in-memory review token is shared across the six shop tools in this stdio session. It expires after 15 minutes and is bound to the same credential, shop, resource type and reviewed content. It never goes to the model. Any new shop preview or save attempt consumes the prior review, including failed edits and declined saves. Preview again after a restart.
+
+For HTTP 409, refresh the current settings and repeat preview and review. For HTTP 429, wait the indicated number of seconds. Writes are never automatically retried. Check the shop after an uncertain save before trying again.
+
+HTTP 422 means the shop has reached its limit for that type. The default Task limit is 100 saved Tasks including disabled ones. Email team@usemechanic.com to request a higher Task limit. The staging API also limits each of Forms and unarchived Function drafts to 100 per shop.
 
 ## For maintainers
 - Bundled data: `dist/data/index.json.gz`, `records.json.gz`, `manifest.json` (users don’t need source repos).
@@ -73,7 +120,7 @@ For HTTP 409, refresh the Task and repeat preview and review. HTTP 422 means thi
   MECHANIC_DOCS_PATH=/path/to/mechanic-docs MECHANIC_TASKS_PATH=/path/to/mechanic-tasks npm run build:data
   npm run build
   ```
-- After building, run `npm run test:smoke`, `npm run test:smoke-doc`, `npm run test:smoke-task`, `npm run test:smoke-dialect` and `npm run test:authoring`. The authoring test uses real MCP stdio with a synthetic credential and a loopback API.
+- Run `npm run test:authoring-suite` for the offline guides, portable validators, schema dialect and all staging tools. The shop tests use real MCP stdio with synthetic credentials and a loopback API. Pull requests use a small synthetic index. With the full bundled index, also run `npm run test:smoke`, `npm run test:smoke-doc` and `npm run test:smoke-task`.
 - Publish: bump version, `npm publish` (use `--access public` for scoped packages).
 
 ## Env (optional)

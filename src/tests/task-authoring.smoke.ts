@@ -163,7 +163,7 @@ try {
   }, false);
   await run({ elicitation: { form: {} } }, async client => {
     const { tools } = await client.listTools();
-    assert(!tools.some(t => /draft|proposal/.test(t.name)));
+    assert(!tools.some(t => /task_draft|proposal/.test(t.name)));
     const authoring = tools.filter(t => ['preview_task', 'save_task_disabled'].includes(t.name));
     assert.equal(authoring.length, 2);
     for (const tool of authoring) {
