@@ -18,6 +18,11 @@ import {
 import type { RecordItem, SearchHit } from '../types.js';
 import type { Resource } from '@modelcontextprotocol/sdk/types.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { portableInstructions, registerPortableAuthoring } from './portable-authoring.js';
+import { registerTaskWritingGuide, taskWritingInstructions } from './task-writing-guide.js';
+import { activationInstructions, registerActivationTools } from './activation.js';
+import { authoringInstructions, registerAuthoringTools } from './task-authoring.js';
+import type { AuthoringConfig } from './task-authoring-api.js';
 import { encodeUri, decodeUri } from '../util/uri.js';
 
 /**
@@ -75,6 +80,7 @@ export interface McpServerOptions {
   getStore: () => DataStore;
   refresh: () => Promise<void>;
   port?: number;
+  authoring?: AuthoringConfig;
 }
 
 export async function startMcpServer(options: McpServerOptions): Promise<() => Promise<void>> {
@@ -92,17 +98,26 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
         tools: {},
       },
       instructions: [
-        'You are an assistant helping developers write and customize Mechanic tasks in Liquid.',
+        'Help developers write and customize Mechanic Tasks in Liquid, Forms and Shopify Functions.',
         'Use search_tasks for task library queries; use search_docs for Mechanic docs. Use get_task for tasks only, get_doc or resources/read for docs.',
         'Inputs: query (required); limit<=50; offset>=0; fuzzyMaxEdits<=2; fuzzyMaxCandidates<=5.',
         'Docs are resources; tasks are tools. Resource URIs are percent-encoded from list_resources.',
         'Always use public URLs: tasks.mechanic.dev/{handle} for tasks, learn.mechanic.dev/{path} for docs. Never cite local repo paths or .md filenames.',
         'Prefer Shopify GraphQL in code examples; REST is deprecated in Mechanic tasks.',
         'Recommend existing library tasks first; build new only if no close match.',
-        'For task code, return subscriptions + script/JS (relevant bits), not full JSON; include the public task URL.',
+        'For library task code, return subscriptions + script/JS (relevant bits), not full JSON; include the public task URL.',
+        portableInstructions,
+        taskWritingInstructions,
+        ...(options.authoring ? [authoringInstructions] : []),
+        ...(options.authoring?.activation ? [activationInstructions] : []),
       ].join('\n'),
     },
   );
+
+  registerTaskWritingGuide(mcp);
+  registerPortableAuthoring(mcp);
+  if (options.authoring) registerAuthoringTools(mcp, options.authoring);
+  if (options.authoring?.activation) registerActivationTools(mcp, options.authoring);
 
   // Tool: search_tasks (tasks only)
   mcp.registerTool(

@@ -1,0 +1,30 @@
+name: MCP authoring
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Bundle a local fixture without fetching public docs or tasks
+        env:
+          MECHANIC_DOCS_PATH: .tmp/fixtures
+          MECHANIC_TASKS_PATH: .tmp/fixtures
+        run: |
+          mkdir -p .tmp/fixtures/tasks
+          cp README.md .tmp/fixtures/
+          echo '{"name":"Synthetic task","script":"{% log true %}"}' > .tmp/fixtures/tasks/example.json
+          npm run build:data
+      - run: npm run build
+      - run: npm run test:authoring-suite

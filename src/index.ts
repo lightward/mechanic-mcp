@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { loadConfig } from './config.js';
 import { hydrateStore, loadPrebuiltIndex, loadBundledRecords } from './core/engine.js';
 import { syncRepo } from './core/git.js';
+import { authoringConfig } from './mcp/task-authoring-api.js';
 import { startMcpServer } from './mcp/server.js';
 
 async function bootstrap() {
@@ -11,9 +12,12 @@ async function bootstrap() {
     console.log('Usage: mechanic-mcp (runs MCP server on stdio)');
     console.log('Environment: MECHANIC_DATA_PATH (defaults to dist/data with bundled index/records).');
     console.log('Tools: search_tasks, search_docs, get_task, get_doc, similar_tasks, refresh_index.');
+    console.log('Offline writing guides for Tasks, Forms and Functions. Validate Forms and Functions locally.');
+    console.log('Shop previews and saves require staging setup. Live changes need a separate opt-in. See README.');
     process.exit(0);
   }
 
+  const authoring = authoringConfig();
   const config = loadConfig();
 
   // Keep a mutable reference so refresh can swap it.
@@ -41,6 +45,7 @@ async function bootstrap() {
   }, intervalMs);
 
   const stop = await startMcpServer({
+    authoring,
     getStore: () => store,
     refresh,
   });
