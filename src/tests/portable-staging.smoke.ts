@@ -79,12 +79,15 @@ function clean(text: string) {
 client.setRequestHandler(ElicitRequestSchema, ({ params }) => {
   prompts++;
   clean(params.message);
-  assert(params.message.includes(shop) && params.message.includes('inactive'));
+  const [heading] = params.message.split('\n', 1);
+  const target = /^Create a new inactive (Form|Function) draft in the staging shop ([^?\s]+)\?$/.exec(heading);
+  assert(target, 'Expected the confirmation heading to name the inactive draft and staging shop');
+  assert.equal(target[2], shop);
   assert(params.message.includes('definition') && params.message.includes('Passed'));
-  if (params.message.includes('Form draft')) {
+  if (target[1] === 'Form') {
     assert(params.message.includes(id) && params.message.includes(answers.message));
   } else {
-    assert(params.message.includes('Function draft') && params.message.includes('testCarts'));
+    assert(params.message.includes('testCarts'));
   }
   return reply;
 });
