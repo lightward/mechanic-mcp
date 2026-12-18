@@ -3,7 +3,7 @@
 Mechanic MCP server for the task library and docs. Built for writing and customizing Mechanic tasks (Shopify automation app: https://apps.shopify.com/mechanic). Offline by default (bundled data), serving public URLs for tasks (https://tasks.mechanic.dev) and docs (https://learn.mechanic.dev).
 
 ## User guide
-- Requirements: Node.js 18+, MCP-capable client (Cursor, Claude Desktop, Codex, Gemini CLI, etc.).
+- Requirements: Node.js (22 or newer recommended), MCP-capable client (Cursor, Claude Desktop, Codex, Gemini CLI, etc.).
 - What you can ask: find tasks; fetch task code (subscriptions + script/JS blocks); find docs; suggest similar tasks; get doc content; help writing or customizing Mechanic tasks.
 - Setup (use `npx @lightward/mechanic-mcp@latest`):
   - Cursor:
@@ -41,12 +41,12 @@ Mechanic MCP server for the task library and docs. Built for writing and customi
   - `get_task` (tasks only): script + subscriptions + options + JS blocks; not full JSON.
   - `get_doc` (docs only): full markdown.
   - `similar_tasks`: related tasks by tags/subscriptions/title.
-  - `refresh_index`: rebuild (not needed for packaged data).
+  - `refresh_index`: the packaged server keeps its bundled snapshot. Restart with the latest package for a new snapshot. Follow the Learn link for the current page.
 - Usage notes: cite public URLs (no local paths/.md); prefer GraphQL in code; for library tasks, share the subscriptions and relevant script or JavaScript.
 
 ## Offline writing guides and checks
 
-Use the local candidate with a trusted MCP client by setting its command to `node` and its arguments to the absolute path of `dist/index.js`. Build first with Node 22, `npm ci` and `npm run build`. Published clients may still have an earlier tool set.
+In MCP 0.2.0 and later, use the npm setup above and restart your client. No shop token is needed for writing guides or local checks. The server searches a snapshot of public documentation and library Tasks. It cannot list a shop’s Tasks. [Ask Mechanic](https://learn.mechanic.dev/app/ask-mechanic) can show that list privately in the app. A connected [CLI](https://learn.mechanic.dev/resources/mechanic-cli) can list installed Tasks under its own API token permissions.
 
 Use `get_task_writing_guide` for the bundled Task skill. Omit `section` for the guide, use `core` for the short instructions or choose a filename from the returned references. The server verifies the bundled SHA-256 at startup. Each guide reports its version and SHA-256 for comparison with the CLI and Ask Mechanic.
 
@@ -77,7 +77,7 @@ Example cases for the `basic-form` template
 
 ## Optional shop authoring on staging
 
-All six authoring tools are off by default. To opt in, use the local build with Node 22+ on macOS or Linux and a trusted client that presents a human confirmation form. Choose a staging test shop allowlisted for Task authoring. Forms and Functions also require access to the corresponding feature. The separate in-app AI allowlist does not grant shop authoring access.
+All six authoring tools are off by default. To opt in, use Node 22+ on macOS or Linux and a trusted client that presents a human confirmation form. Choose a staging test shop allowlisted for Task authoring. Forms and Functions also require access to the corresponding feature. The separate in-app AI allowlist does not grant shop authoring access.
 
 **Costs.** The single $10 lifetime staging Claude campaign covers the in-app assistant only. This server makes no model calls. Your MCP host may bill its own model usage separately, outside that cap.
 
@@ -151,6 +151,8 @@ A confirmed result reports the new state. A pending result has `active: null` be
 
 Available in MCP 0.2.0 and later. Each eligible shop starts with access off. The owner decides separately for each shop. Reinstalling requires a fresh opt-in. The current choice has no annual renewal. Only the owner can see recent changes in Mechanic. This read-only tool checks the shop owner's **Settings → General → Ask Mechanic** choice before each lookup. For this process only set `MECHANIC_AI_ACCESS=production`, `MECHANIC_SHOP_DOMAIN` to the exact myshopify.com domain, and `MECHANIC_API_TOKEN_FILE` to an absolute path to an owner-only token file. Keep it outside the project. Do not combine this with staging or endpoint overrides. Unset the opt-in and restart to remove access.
 
-Only request exact saved names supplied by the user. Summaries describe structure, without code, values, customer submissions, events or runs. Anything shared with your AI client follows that client's data policy. Existing API tokens have broader rights independent of this setting. Never give the agent the token or file contents. Revoking a grant blocks subsequent lookups, but does not erase prior results.
+Use macOS or Linux, or a private Linux file in WSL. The token file must be a regular file owned by the current user with no group or other permissions. Only request exact saved names supplied by the user. Summaries describe structure, without code, values, customer submissions, events or runs. Anything shared with your AI client follows that client's data policy. Existing API tokens have broader rights independent of this setting. Never give the agent the token or file contents. Revoking a grant blocks subsequent lookups, but does not erase prior results.
 
 The stdio server offers `get_automation_access` and `inspect_shop_automation` when explicitly configured. Neither tool can grant access, save or activate.
+
+Ask your client to call `get_automation_access` with `{}`. With permission, try `inspect_shop_automation` with `{"kind":"form","name":"Repair request"}`, replacing the example with an exact saved name. You can also use `task` or `function`. The shop owner controls permission separately from any confirmation prompt in your client. See the [MCP setup guide](https://learn.mechanic.dev/resources/mcp).
