@@ -146,3 +146,11 @@ A confirmed result reports the new state. A pending result has `active: null` be
 
 ## Runtime
 - Loads bundled index/records from `MECHANIC_DATA_PATH`; `refresh_index` rebuilds if you opt in. Stdio transport; TF-IDF search with fuzzy + pagination; no network calls for search/resources.
+
+## Shop automation summaries (opt-in)
+
+Available in MCP 0.2.0 and later. Each eligible shop starts with access off. The owner decides separately for each shop. Reinstalling requires a fresh opt-in. The current choice has no annual renewal. Only the owner can see recent changes in Mechanic. This read-only tool checks the shop owner's **Settings → General → Ask Mechanic** choice before each lookup. For this process only set `MECHANIC_AI_ACCESS=production`, `MECHANIC_SHOP_DOMAIN` to the exact myshopify.com domain, and `MECHANIC_API_TOKEN_FILE` to an absolute path to an owner-only token file. Keep it outside the project. Do not combine this with staging or endpoint overrides. Unset the opt-in and restart to remove access.
+
+Only request exact saved names supplied by the user. Summaries describe structure, without code, values, customer submissions, events or runs. Anything shared with your AI client follows that client's data policy. Existing API tokens have broader rights independent of this setting. Never give the agent the token or file contents. Revoking a grant blocks subsequent lookups, but does not erase prior results.
+
+The stdio server offers `get_automation_access` and `inspect_shop_automation` when explicitly configured. Neither tool can grant access, save or activate.
