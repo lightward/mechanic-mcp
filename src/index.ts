@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { loadConfig } from './config.js';
 import { hydrateStore, loadPrebuiltIndex, loadBundledRecords } from './core/engine.js';
 import { syncRepo } from './core/git.js';
+import { automationConfig } from './mcp/automation-access.js';
 import { authoringConfig } from './mcp/task-authoring-api.js';
 import { startMcpServer } from './mcp/server.js';
 
@@ -13,6 +14,7 @@ async function bootstrap() {
     console.log('Environment: MECHANIC_DATA_PATH (defaults to dist/data with bundled index/records).');
     console.log('Tools: search_tasks, search_docs, get_task, get_doc, similar_tasks, refresh_index.');
     console.log('Offline writing guides for Tasks, Forms and Functions. Validate Forms and Functions locally.');
+    console.log('Optional read-only automation summaries require shop owner permission and MECHANIC_AI_ACCESS=production.');
     console.log('Shop previews and saves require staging setup. Live changes need a separate opt-in. See README.');
     process.exit(0);
   }
@@ -46,6 +48,7 @@ async function bootstrap() {
 
   const stop = await startMcpServer({
     authoring,
+    automationAccess: automationConfig(),
     getStore: () => store,
     refresh,
   });

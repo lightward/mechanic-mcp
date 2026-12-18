@@ -19,6 +19,7 @@ import type { RecordItem, SearchHit } from '../types.js';
 import type { Resource } from '@modelcontextprotocol/sdk/types.js';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { portableInstructions, registerPortableAuthoring } from './portable-authoring.js';
+import { registerAutomationAccess, type automationConfig } from './automation-access.js';
 import { registerTaskWritingGuide, taskWritingInstructions } from './task-writing-guide.js';
 import { activationInstructions, registerActivationTools } from './activation.js';
 import { authoringInstructions, registerAuthoringTools } from './task-authoring.js';
@@ -81,6 +82,7 @@ export interface McpServerOptions {
   refresh: () => Promise<void>;
   port?: number;
   authoring?: AuthoringConfig;
+  automationAccess?: ReturnType<typeof automationConfig>;
 }
 
 export async function startMcpServer(options: McpServerOptions): Promise<() => Promise<void>> {
@@ -90,7 +92,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
   const mcp = new McpServer(
     {
       name: 'mechanic-mcp',
-      version: '0.1.0',
+      version: '0.2.0',
     },
     {
       capabilities: {
@@ -116,6 +118,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
 
   registerTaskWritingGuide(mcp);
   registerPortableAuthoring(mcp);
+  if (options.automationAccess) registerAutomationAccess(mcp, options.automationAccess);
   if (options.authoring) registerAuthoringTools(mcp, options.authoring);
   if (options.authoring?.activation) registerActivationTools(mcp, options.authoring);
 
