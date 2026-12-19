@@ -1,0 +1,58 @@
+name: Authoring parity
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 13 * * 2'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          path: mechanic-mcp
+      - uses: actions/checkout@v6
+        with:
+          repository: lightward/mechanic-skills
+          ref: e2dee564af64e00158f12e4238345e1c10f6051c
+          persist-credentials: false
+          path: contract
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: mechanic-mcp
+      - run: node contract/scripts/verify-authoring.mjs mcp mechanic-mcp
+      - name: Build and pack
+        working-directory: mechanic-mcp
+        run: |
+          node scripts/restore-release-data.mjs
+          npm run build
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+      - name: Prime public dependency cache
+        working-directory: mechanic-mcp
+        run: npm install --prefix "$RUNNER_TEMP/prime" --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP"/lightward-mechanic-mcp-*.tgz
+      - name: Verify a clean offline installation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/clean" --offline --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP"/lightward-mechanic-mcp-*.tgz
+          install="$RUNNER_TEMP/clean/node_modules/@lightward/mechanic-mcp"
+          cmp mechanic-mcp/README.md "$install/README.md"
+          node contract/scripts/verify-authoring.mjs packed-mcp "$install"
+          diff -rq mechanic-mcp/dist/data "$install/dist/data"
+          cd "$install"
+          npm run test:smoke
+          npm run test:smoke-doc
+          npm run test:smoke-task
+          npm run test:smoke-guide
+          npm run test:smoke-authoring
+      - name: Check for a newer public contract
+        if: github.event_name == 'schedule'
+        run: |
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/lightward/mechanic-skills/main/authoring-lock.json -o released.json
+          cmp contract/authoring-lock.json released.json
