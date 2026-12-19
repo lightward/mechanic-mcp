@@ -1,5 +1,7 @@
 # mechanic-mcp
 
+Version 0.2.1 supports product and variant metafields in dynamic Form headings, calendar validation in batch codes and inline confirmation links. Use the `gift-batch` Form guide example and verify the collection in the builder.
+
 Mechanic MCP server for the task library and docs. Built for writing and customizing Mechanic tasks (Shopify automation app: https://apps.shopify.com/mechanic). Offline by default (bundled data), serving public URLs for tasks (https://tasks.mechanic.dev) and docs (https://learn.mechanic.dev).
 
 ## User guide
@@ -156,3 +158,5 @@ Use macOS or Linux, or a private Linux file in WSL. The token file must be a reg
 The stdio server offers `get_automation_access` and `inspect_shop_automation` when explicitly configured. Neither tool can grant access, save or activate.
 
 Ask your client to call `get_automation_access` with `{}`. With permission, try `inspect_shop_automation` with `{"kind":"form","name":"Repair request"}`, replacing the example with an exact saved name. You can also use `task` or `function`. The shop owner controls permission separately from any confirmation prompt in your client. See the [MCP setup guide](https://learn.mechanic.dev/resources/mcp).
+
+For the 0.2.1 patch binary, run `node scripts/restore-release-data.mjs` from the repository before building and packing. This verifies the published 0.2.0 archive and writes its unchanged Learn and task library snapshot to `dist/data`. Use a clean checkout. Run `npm run build` and the package checks in the authoring workflow.

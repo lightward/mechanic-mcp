@@ -1,6 +1,6 @@
 {
   "name": "@lightward/mechanic-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Mechanic MCP server for docs and task library search",
   "type": "module",
   "main": "dist/index.js",
