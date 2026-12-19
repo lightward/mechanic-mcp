@@ -22,7 +22,26 @@ async function main() {
     const detail = docDetailSchema.parse(guide.structuredContent);
     assert.equal(detail.url, 'https://learn.mechanic.dev/core/functions');
     assert.match(detail.content, /Functions are included in your Mechanic subscription/);
-    console.log('Verified live-format documentation links and the bundled Functions guide.');
+    const getDoc = async (id: string) => {
+      const response = await client.callTool({ name: 'get_doc', arguments: { id } });
+      assert(!response.isError);
+      return docDetailSchema.parse(response.structuredContent);
+    };
+    const dpa = await getDoc('doc:platform/policies/dpa.md');
+    assert.equal(dpa.url, 'https://learn.mechanic.dev/platform/policies/dpa');
+    assert.match(dpa.content, /Anthropic/);
+    assert.match(dpa.content, /Cloudflare/);
+    assert.doesNotMatch(dpa.content, /GitBook/i);
+
+    for (const route of ['core/tasks/previews', 'core/actions/email']) {
+      const doc = await getDoc(`doc:${route}.md`);
+      assert.equal(doc.url, `https://learn.mechanic.dev/${route}`);
+      assert.match(doc.content, /Expand preview[\s\S]*Send a copy[\s\S]*real email[\s\S]*without attachments/);
+    }
+    const preview = await client.callTool({ name: 'search_docs', arguments: { query: 'email preview send a copy', limit: 10 } });
+    const pages = searchResponseSchema.parse(preview.structuredContent).items;
+    assert(pages.some(({ id }) => id === 'doc:core/tasks/previews.md' || id === 'doc:core/actions/email.md'));
+    console.log('Verified live-format links, Functions, the DPA and email preview guidance.');
   } finally {
     await client.close();
   }

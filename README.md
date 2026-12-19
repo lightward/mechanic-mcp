@@ -1,6 +1,8 @@
 # mechanic-mcp
 
-Version 0.2.1 supports product and variant metafields in dynamic Form headings, calendar validation in batch codes and inline confirmation links. Use the `gift-batch` Form guide example and verify the collection in the builder.
+Version 0.2.2 refreshes the offline documentation and task library. The [preview guide](https://learn.mechanic.dev/core/tasks/previews) explains when a copy of an email is sent. The [Data Processing Addendum](https://learn.mechanic.dev/platform/policies/dpa) lists the current providers. Restart your MCP client after upgrading to use the new snapshot.
+
+The Form validator still supports product and variant metafields in dynamic headings, calendar validation in batch codes and inline confirmation links. Use the `gift-batch` Form guide example and verify the collection in the builder.
 
 Mechanic MCP server for the task library and docs. Built for writing and customizing Mechanic tasks (Shopify automation app: https://apps.shopify.com/mechanic). Offline by default (bundled data), serving public URLs for tasks (https://tasks.mechanic.dev) and docs (https://learn.mechanic.dev).
 
@@ -135,11 +137,8 @@ A confirmed result reports the new state. A pending result has `active: null` be
 
 ## For maintainers
 - Bundled data: `dist/data/index.json.gz`, `records.json.gz`, `manifest.json` (users don’t need source repos).
-- Regenerate (if needed):
-  ```bash
-  MECHANIC_DOCS_PATH=/path/to/mechanic-docs MECHANIC_TASKS_PATH=/path/to/mechanic-tasks npm run build:data
-  npm run build
-  ```
+- Reproduce the release data offline after `npm ci` with `node scripts/restore-release-data.mjs`, then `npm run build`. The script checks the public records against the pinned manifest before rebuilding the search index. CI uses the same files.
+- For a new snapshot, export the canonical public Markdown from a verified Learn build into a clean subdirectory of the matching mechanic-docs checkout. Use paths relative to the public root, with `README.md` for the home page. Set `MECHANIC_DOCS_PATH` to the export and `MECHANIC_TASKS_PATH` to the matching public task library checkout. Run `npm run build:data`. Verify both source revisions, page and task counts, and the changed records before copying `dist/data/records.json.gz` and `dist/data/manifest.json` to `scripts/release/`. Repeat the offline build and compare the results.
 - Run `npm run test:authoring-suite` for the offline guides, portable validators, schema dialect and all staging tools. The shop tests use real MCP stdio with synthetic credentials and a loopback API. Pull requests use a small synthetic index. With the full bundled index, also run `npm run test:smoke`, `npm run test:smoke-doc` and `npm run test:smoke-task`.
 - Publish: bump version, `npm publish` (use `--access public` for scoped packages).
 
@@ -158,5 +157,3 @@ Use macOS or Linux, or a private Linux file in WSL. The token file must be a reg
 The stdio server offers `get_automation_access` and `inspect_shop_automation` when explicitly configured. Neither tool can grant access, save or activate.
 
 Ask your client to call `get_automation_access` with `{}`. With permission, try `inspect_shop_automation` with `{"kind":"form","name":"Repair request"}`, replacing the example with an exact saved name. You can also use `task` or `function`. The shop owner controls permission separately from any confirmation prompt in your client. See the [MCP setup guide](https://learn.mechanic.dev/resources/mcp).
-
-For the 0.2.1 patch binary, run `node scripts/restore-release-data.mjs` from the repository before building and packing. This verifies the published 0.2.0 archive and writes its unchanged Learn and task library snapshot to `dist/data`. Use a clean checkout. Run `npm run build` and the package checks in the authoring workflow.

@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -56,9 +57,10 @@ async function main() {
       docs: { repository: 'lightward/mechanic-docs', revision: revision(config.docs.localPath) },
       tasks: { repository: 'lightward/mechanic-tasks', revision: revision(config.tasks.localPath) },
     },
+    recordsSha256: createHash('sha256').update(gzRecords).digest('hex'),
   };
 
-  await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2));
+  await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
   console.error(
     `Built index (docs=${docs.length}, tasks=${tasks.length}) -> ${indexPath}, records -> ${recordsPath}, manifest -> ${manifestPath}`,
