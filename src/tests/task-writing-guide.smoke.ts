@@ -16,7 +16,7 @@ const client = new Client({ name: 'skill-smoke', version: '1' });
 const tool = 'get_task_writing_guide';
 const call = (args: Record<string, unknown>) => client.callTool({ name: tool, arguments: args });
 try {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: {} }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1' } }));
   const instructions = client.getInstructions() ?? '';
   for (const part of [name, version, sha256, core, tool]) assert(instructions.includes(part));
   assert(!instructions.includes(guide), 'Only the core belongs in the initial instructions');

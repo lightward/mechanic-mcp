@@ -5,7 +5,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 async function main() {
   const client = new Client({ name: 'doc-resource-smoke', version: '1' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'] }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1' } }));
   try {
     const result = await client.callTool({ name: 'search_docs', arguments: { query: 'Functions' } });
     assert(!result.isError);

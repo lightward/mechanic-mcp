@@ -33,44 +33,7 @@ async function readTasks(root: string): Promise<TaskRecord[]> {
     const json = JSON.parse(raw) as Record<string, unknown>;
 
     const handle = entry.name.replace(/\.json$/, '');
-    const tags = Array.isArray(json.tags) ? (json.tags as unknown[]).map(String) : [];
-    const subscriptions = Array.isArray(json.subscriptions) ? (json.subscriptions as unknown[]).map(String) : [];
-    const options = (json as any).options as Record<string, unknown> | undefined;
-    const script = (json as any).script as string | undefined;
-    const onlineJs = (json as any).online_store_javascript as string | undefined | null;
-    const orderJs = (json as any).order_status_javascript as string | undefined | null;
-    const subsTemplate = (json as any).subscriptions_template as string | undefined;
-    const pathPublic = `https://tasks.mechanic.dev/${handle}`;
-
-    const record: TaskRecord = {
-      id: `task:${handle}`,
-      kind: 'task',
-      slug: handle,
-      title: (json.name as string) || handle,
-      path: pathPublic,
-      summary: (json.docs as string | undefined) || '',
-      tags,
-      events: subscriptions,
-      actions: [],
-      scopes: [],
-      risk: 'unknown',
-      options,
-      script,
-      online_store_javascript: onlineJs ?? null,
-      order_status_javascript: orderJs ?? null,
-      subscriptions_template: subsTemplate,
-      content: [
-        json.docs || '',
-        json.subscriptions_template || '',
-        json.script || '',
-        json.online_store_javascript || '',
-        json.order_status_javascript || '',
-      ]
-        .filter(Boolean)
-        .join('\n\n'),
-    };
-
-    tasks.push(record);
+    tasks.push(taskRecord(handle, json));
   }
 
   return tasks;
@@ -78,4 +41,43 @@ async function readTasks(root: string): Promise<TaskRecord[]> {
 
 export async function loadTasks(root: string): Promise<TaskRecord[]> {
   return readTasks(root);
+}
+
+export function taskRecord(handle: string, json: Record<string, unknown>): TaskRecord {
+  const tags = Array.isArray(json.tags) ? (json.tags as unknown[]).map(String) : [];
+  const subscriptions = Array.isArray(json.subscriptions) ? (json.subscriptions as unknown[]).map(String) : [];
+  const options = json.options as Record<string, unknown> | undefined;
+  const script = json.script as string | undefined;
+  const onlineJs = json.online_store_javascript as string | undefined | null;
+  const orderJs = json.order_status_javascript as string | undefined | null;
+  const subsTemplate = json.subscriptions_template as string | undefined;
+  const pathPublic = `https://tasks.mechanic.dev/${handle}`;
+
+  return {
+    id: `task:${handle}`,
+    kind: 'task',
+    slug: handle,
+    title: (json.name as string) || handle,
+    path: pathPublic,
+    summary: (json.docs as string | undefined) || '',
+    tags,
+    events: subscriptions,
+    actions: [],
+    scopes: [],
+    risk: 'unknown',
+    options,
+    script,
+    online_store_javascript: onlineJs ?? null,
+    order_status_javascript: orderJs ?? null,
+    subscriptions_template: subsTemplate,
+    content: [
+      json.docs || '',
+      json.subscriptions_template || '',
+      json.script || '',
+      json.online_store_javascript || '',
+      json.order_status_javascript || '',
+    ]
+      .filter(Boolean)
+      .join('\n\n'),
+  };
 }

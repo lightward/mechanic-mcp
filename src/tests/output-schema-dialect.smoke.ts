@@ -17,6 +17,7 @@ async function main() {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: ['dist/index.js'],
+    env: { MECHANIC_OFFLINE: '1' },
   });
   const client = new Client({ name: 'dialect-smoke', version: '1.0.0' }, { capabilities: {} });
   await client.connect(transport);

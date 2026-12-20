@@ -137,7 +137,7 @@ try {
       return reply;
     });
     const transport = new StdioClientTransport({
-      command: process.execPath, args: ['--import', preload, 'dist/index.js'], env: enabled ? env : {}, stderr: 'pipe',
+      command: process.execPath, args: ['--import', preload, 'dist/index.js'], env: { ...(enabled ? env : {}), MECHANIC_OFFLINE: '1' }, stderr: 'pipe',
     });
     let log = '';
     transport.stderr?.on('data', chunk => log += chunk);

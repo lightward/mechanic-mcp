@@ -114,7 +114,7 @@ try {
   `);
   const transport = new StdioClientTransport({
     command: process.execPath, args: ['--import', preload, 'dist/index.js'], stderr: 'pipe',
-    env: { MECHANIC_TASK_AUTHORING: 'staging', MECHANIC_SHOP_DOMAIN: shop, MECHANIC_API_TOKEN_FILE: file },
+    env: { MECHANIC_OFFLINE: '1', MECHANIC_TASK_AUTHORING: 'staging', MECHANIC_SHOP_DOMAIN: shop, MECHANIC_API_TOKEN_FILE: file },
   });
   transport.stderr?.on('data', chunk => log += chunk);
   await client.connect(transport);
