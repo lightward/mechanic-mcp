@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import type { WriterSource } from '../core/writers.js';
 import type { DataStore } from '../core/engine.js';
 import { searchStoreAdvanced } from '../core/engine.js';
 import {
@@ -77,6 +78,7 @@ function withDialect2020(schema: unknown): unknown {
 export interface McpServerOptions {
   getStore: () => DataStore;
   refresh: () => Promise<string>;
+  writers?: WriterSource;
   onDocsChanged?: (fn: () => void) => void;
   port?: number;
   authoring?: AuthoringConfig;
@@ -113,8 +115,9 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
     },
   );
 
-  registerTaskWritingGuide(mcp);
-  registerPortableAuthoring(mcp);
+  registerTaskWritingGuide(mcp, options.writers);
+  registerPortableAuthoring(mcp, options.writers);
+  options.writers?.onChange(() => mcp.sendToolListChanged());
   if (options.automationAccess) registerAutomationAccess(mcp, options.automationAccess);
   if (options.authoring) registerAuthoringTools(mcp, options.authoring);
   if (options.authoring?.activation) registerActivationTools(mcp, options.authoring);
@@ -393,7 +396,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
   mcp.registerTool(
     'refresh_index',
     {
-      description: 'Check public guides and library Tasks now. Reports each source and keeps local data on failure.',
+      description: 'Check Learn, library Tasks, writing guides and starters now. Reports each source and keeps local data on failure.',
       inputSchema: z.object({}),
     },
     async () => {

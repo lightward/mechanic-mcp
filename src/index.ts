@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { openCatalog, packageVersions } from './core/catalog.js';
+import { openWriters } from './core/writers.js';
 import { loadConfig } from './config.js';
 import { hydrateStore, loadPrebuiltIndex, loadBundledRecords } from './core/engine.js';
 import { syncRepo } from './core/git.js';
@@ -30,22 +31,25 @@ async function bootstrap() {
   };
   const initial = bundled ? await hydrateStore(config, loadPrebuiltIndex(config.dataDir), bundled) : await local();
   let store = initial;
+  const cacheDir = path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache'), 'mechanic-mcp', 'v1');
   const catalog = bundled && !config.customData
-    ? await openCatalog(initial, path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache'),
-      'mechanic-mcp', 'v1'), config.offline, await packageVersions(config.dataDir))
+    ? await openCatalog(initial, cacheDir, config.offline, await packageVersions(config.dataDir))
     : undefined;
 
-  const refresh = catalog?.refresh ?? (async () => {
+  const writers = catalog ? await openWriters(cacheDir, config.offline) : undefined;
+  const refresh = async () => {
+    if (catalog && writers) return (await Promise.all([catalog.refresh(), writers.refresh()])).join('\n');
     if (bundled) return 'Using the configured local snapshot. Public updates disabled.';
     store = await local();
     return 'Rebuilt local index';
-  });
+  };
 
   const stop = await startMcpServer({
     authoring,
     automationAccess: automationConfig(),
     getStore: catalog?.getStore ?? (() => store),
     onDocsChanged: catalog?.onDocsChanged,
+    writers,
     refresh,
   });
 

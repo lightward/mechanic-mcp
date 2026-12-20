@@ -17,7 +17,7 @@ async function read(name: string, args: Record<string, unknown>) {
 }
 
 try {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1' } }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1', MECHANIC_DATA_PATH: 'dist/data' } }));
   const instructions = client.getInstructions() ?? '';
   const { tools } = await client.listTools();
   assert(!tools.some(tool => /^(preview|save)_/.test(tool.name)));
@@ -35,12 +35,21 @@ try {
       assert(instructions.includes(tool));
     }
     const expected = getGuide();
+    if (kind === 'form') {
+      expected.families = expected.families.filter(family =>
+        !Object.hasOwn((getGuide(family).example as { definition: object }).definition, 'information'));
+      assert(expected.families.includes('order-request'));
+      assert(!expected.families.includes('order-update'));
+      assert((await call(guide, { family: 'order-update' })).isError);
+      const saved = JSON.stringify(getGuide('order-update').example);
+      assert.equal((await read(validate, { json: saved })).valid, true);
+    }
     assert.deepEqual(await read(guide, {}), expected);
     assert.match(expected.sha256, /^[a-f0-9]{64}$/);
     assert(expected.version && expected.guide && expected.schema && expected.families.length);
     for (const family of expected.families) {
       const actual = await read(guide, { family });
-      assert.deepEqual(actual, getGuide(family));
+      assert.deepEqual(actual, { ...getGuide(family), families: expected.families });
       const json = JSON.stringify(actual.example);
       const report = await read(validate, { json });
       assert.equal(report.valid, true, family);

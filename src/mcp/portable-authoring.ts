@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { bundledWriters, type WriterSource } from '../core/writers.js';
 import authoring from '../../vendor/authoring/engine.cjs';
 
 export const portableInstructions = [
@@ -54,23 +55,21 @@ function result(data: Record<string, unknown>) {
   };
 }
 
-export function registerPortableAuthoring(mcp: McpServer) {
-  for (const [kind, read] of [
-    ['form', authoring.formWritingGuide],
-    ['function', authoring.functionWritingGuide],
-  ] as const) {
-    const { families } = read();
-    const family = z.enum([families[0], ...families.slice(1)]).optional();
-    mcp.registerTool(
+export function registerPortableAuthoring(mcp: McpServer, writers?: WriterSource) {
+  for (const kind of ['form', 'function'] as const) {
+    const read = (family?: string) => (writers?.get() ?? bundledWriters)[kind](family);
+    const fields = () => ({ family: z.enum(read().families).optional() });
+    const tool = mcp.registerTool(
       'get_' + kind + '_writing_guide',
       {
-        description: 'Read the bundled Mechanic ' + kind + ' writing skill, import schema and one example. Choose a family or omit it for the default.',
+        description: 'Read the current local Mechanic ' + kind + ' writing skill, installed schema and one starter. Choose a family or omit it for the default.',
         annotations,
-        inputSchema: z.object({ family }).strict(),
+        inputSchema: z.object(fields()).strict(),
         outputSchema: guideOutput,
       },
       async ({ family }) => result({ ...read(family) }),
     );
+    writers?.onChange(() => { tool.inputSchema = z.object(fields()).strict(); });
   }
 
   // Only the validation report crosses the MCP boundary. The client already
