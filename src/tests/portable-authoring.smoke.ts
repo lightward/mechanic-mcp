@@ -17,7 +17,7 @@ async function read(name: string, args: Record<string, unknown>) {
 }
 
 try {
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: {} }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1' } }));
   const instructions = client.getInstructions() ?? '';
   const { tools } = await client.listTools();
   assert(!tools.some(tool => /^(preview|save)_/.test(tool.name)));

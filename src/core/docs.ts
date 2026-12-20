@@ -29,7 +29,7 @@ function firstHeading(content: string): string | undefined {
   return undefined;
 }
 
-function extractHeadings(content: string): string[] {
+export function extractHeadings(content: string): string[] {
   return content
     .split('\n')
     .map((line) => /^#{1,3}\s+(.*)$/.exec(line.trim()))

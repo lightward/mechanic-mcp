@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import path from 'node:path';
-import fs from 'node:fs';
+import { homedir } from 'node:os';
+import { openCatalog, packageVersions } from './core/catalog.js';
 import { loadConfig } from './config.js';
 import { hydrateStore, loadPrebuiltIndex, loadBundledRecords } from './core/engine.js';
 import { syncRepo } from './core/git.js';
@@ -11,7 +12,7 @@ import { startMcpServer } from './mcp/server.js';
 async function bootstrap() {
   if (process.argv.includes('--help') || process.argv.includes('-h')) {
     console.log('Usage: mechanic-mcp (runs MCP server on stdio)');
-    console.log('Environment: MECHANIC_DATA_PATH (defaults to dist/data with bundled index/records).');
+    console.log('Public updates every 5 minutes. MECHANIC_OFFLINE=1 disables them. MECHANIC_DATA_PATH pins local data.');
     console.log('Tools: search_tasks, search_docs, get_task, get_doc, similar_tasks, refresh_index.');
     console.log('Offline writing guides for Tasks, Forms and Functions. Validate Forms and Functions locally.');
     console.log('Optional read-only automation summaries require shop owner permission and MECHANIC_AI_ACCESS=production.');
@@ -22,49 +23,42 @@ async function bootstrap() {
   const authoring = authoringConfig();
   const config = loadConfig();
 
-  // Keep a mutable reference so refresh can swap it.
-  const prebuiltIndex = loadPrebuiltIndex(config.dataDir);
-  const bundledRecords = await loadBundledRecords(config.dataDir);
-  let store = await hydrateStore(config, prebuiltIndex, bundledRecords);
-
-  const refresh = async () => {
-    // If we have bundled records, skip repo sync; otherwise sync and rebuild.
-    if (!bundledRecords) {
-      await Promise.all([syncRepo(config.docs), syncRepo(config.tasks)]);
-      store = await hydrateStore(config, prebuiltIndex, bundledRecords);
-    }
+  const bundled = await loadBundledRecords(config.dataDir);
+  const local = async () => {
+    if (!config.offline) await Promise.all([syncRepo(config.docs), syncRepo(config.tasks)]);
+    return hydrateStore(config);
   };
+  const initial = bundled ? await hydrateStore(config, loadPrebuiltIndex(config.dataDir), bundled) : await local();
+  let store = initial;
+  const catalog = bundled && !config.customData
+    ? await openCatalog(initial, path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache'),
+      'mechanic-mcp', 'v1'), config.offline, await packageVersions(config.dataDir))
+    : undefined;
 
-  // Initial sync happens before serving.
-  await refresh();
-
-  // Background sync.
-  const intervalMs = config.syncIntervalMinutes * 60 * 1000;
-  const timer = setInterval(() => {
-    refresh().catch((error) => {
-      console.error('Periodic refresh failed', error);
-    });
-  }, intervalMs);
+  const refresh = catalog?.refresh ?? (async () => {
+    if (bundled) return 'Using the configured local snapshot. Public updates disabled.';
+    store = await local();
+    return 'Rebuilt local index';
+  });
 
   const stop = await startMcpServer({
     authoring,
     automationAccess: automationConfig(),
-    getStore: () => store,
+    getStore: catalog?.getStore ?? (() => store),
+    onDocsChanged: catalog?.onDocsChanged,
     refresh,
   });
 
-  // Log manifest info if present
-  const manifestPath = path.join(config.dataDir, 'manifest.json');
-  if (fs.existsSync(manifestPath)) {
-    try {
-      const manifestRaw = fs.readFileSync(manifestPath, 'utf-8');
-      const manifest = JSON.parse(manifestRaw);
-      console.error('Data manifest', manifest);
-    } catch (error) {
-      console.error(`Unable to read manifest at ${manifestPath}: ${error}`);
-    }
-  }
-
+  // Never wait for the network before accepting requests, even on first use.
+  const background = () => {
+    refresh().then(status => {
+      if (/using local copy|memory only/.test(status)) console.error(status);
+    }).catch(() => console.error('Refresh failed. Keeping local data.'));
+  };
+  if (catalog && !config.offline) background();
+  const timer = (!config.offline && (catalog || !bundled))
+    ? setInterval(background, config.syncIntervalMinutes * 60_000).unref()
+    : undefined;
   const shutdown = async () => {
     clearInterval(timer);
     await stop();

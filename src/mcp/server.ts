@@ -6,8 +6,6 @@ import { searchStoreAdvanced } from '../core/engine.js';
 import {
   searchInputSchema,
   searchResponseSchema,
-  taskResourceSchema,
-  docResourceSchema,
   taskIdSchema,
   taskDetailSchema,
   docIdSchema,
@@ -16,8 +14,7 @@ import {
   similarTasksResponseSchema,
 } from '../schemas.js';
 import type { RecordItem, SearchHit } from '../types.js';
-import type { Resource } from '@modelcontextprotocol/sdk/types.js';
-import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { ListToolsRequestSchema, ListResourcesRequestSchema, ReadResourceRequestSchema, McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { portableInstructions, registerPortableAuthoring } from './portable-authoring.js';
 import { registerAutomationAccess, type automationConfig } from './automation-access.js';
 import { registerTaskWritingGuide, taskWritingInstructions } from './task-writing-guide.js';
@@ -79,7 +76,8 @@ function withDialect2020(schema: unknown): unknown {
 
 export interface McpServerOptions {
   getStore: () => DataStore;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<string>;
+  onDocsChanged?: (fn: () => void) => void;
   port?: number;
   authoring?: AuthoringConfig;
   automationAccess?: ReturnType<typeof automationConfig>;
@@ -87,16 +85,15 @@ export interface McpServerOptions {
 
 export async function startMcpServer(options: McpServerOptions): Promise<() => Promise<void>> {
   const { getStore, refresh } = options;
-  const store = getStore();
 
   const mcp = new McpServer(
     {
       name: 'mechanic-mcp',
-      version: '0.2.2',
+      version: '0.3.0',
     },
     {
       capabilities: {
-        resources: {},
+        resources: { listChanged: true },
         tools: {},
       },
       instructions: [
@@ -374,56 +371,33 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
     },
   );
 
-  // Doc resources only
-  const docResources: Resource[] = getStore()
-    .records.filter((r) => r.kind === 'doc')
-    .map((doc) => {
-      const uri = `mechanic-docs://${encodeUri(doc.id)}`;
-      return {
-        uri,
-        name: doc.title,
-        description: (doc as any).sourceUrl || doc.path,
-        mimeType: 'text/markdown',
-      };
-    });
-
-  docResources.forEach((res) => {
-    mcp.registerResource(
-      res.name,
-      res.uri,
-      {
-        description: res.description,
-        mimeType: res.mimeType,
-      },
-      async () => {
-        const decodedId = decodeUri(res.uri.replace(/^mechanic-docs:\/\//, ''));
-        const record = getStore().records.find((r) => r.id === decodedId);
-        if (!record || record.kind !== 'doc') {
-          return { contents: [] };
-        }
-        return {
-          contents: [
-            {
-              uri: res.uri,
-              mimeType: 'text/markdown',
-              text: record.content,
-            },
-          ],
-        };
-      },
-    );
+  // Resolve the live catalog for both operations, including added and retired guides.
+  mcp.server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+    resources: getStore().records.filter(r => r.kind === 'doc').map(doc => ({
+      uri: 'mechanic-docs://' + encodeUri(doc.id), name: doc.title,
+      description: doc.path, mimeType: 'text/markdown',
+    })),
+  }));
+  mcp.server.setRequestHandler(ReadResourceRequestSchema, async ({ params: { uri } }) => {
+    const prefix = 'mechanic-docs://';
+    const id = uri.startsWith(prefix) ? decodeUri(uri.slice(prefix.length)) : '';
+    const record = getStore().records.find(r => r.kind === 'doc' && r.id === id);
+    if (!record) throw new McpError(ErrorCode.InvalidParams, 'Unknown guide');
+    return { contents: [{ uri, mimeType: 'text/markdown', text: record.content }] };
+  });
+  options.onDocsChanged?.(() => {
+    if (mcp.server.getClientVersion()) void mcp.server.sendResourceListChanged().catch(() => {});
   });
 
   // Tool: refresh_index
   mcp.registerTool(
     'refresh_index',
     {
-      description: 'Refresh and rebuild the index from source data',
+      description: 'Check public guides and library Tasks now. Reports each source and keeps local data on failure.',
       inputSchema: z.object({}),
     },
     async () => {
-      await refresh();
-      return { content: [{ type: 'text', text: 'Refreshed index' }] };
+      return { content: [{ type: 'text', text: await refresh() }] };
     },
   );
 

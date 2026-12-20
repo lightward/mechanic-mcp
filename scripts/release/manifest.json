@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-19T21:59:05.521Z",
+  "builtAt": "2026-12-20T01:48:16.989Z",
   "counts": {
     "docs": 296,
     "tasks": 371,
@@ -8,12 +8,13 @@
   "sources": {
     "docs": {
       "repository": "lightward/mechanic-docs",
-      "revision": "bae6edcee1f943ca3d8975ff9017b6ac8b7d5746"
+      "revision": "f9ebadfd78e134c5388df679a143c595b81d4c53",
+      "bundleSha256": "fc759958a4cdbcf51f3fe3184a1c6ec38ccac0fb33b6b23b91338f4355ca7f33"
     },
     "tasks": {
       "repository": "lightward/mechanic-tasks",
       "revision": "74987f2556e8c9a2b77d704e1d2704ec434f77ed"
     }
   },
-  "recordsSha256": "d8b00d650b4836e1f157dcabc7c38f6fb4f9e896fa94051076be15e78fb897bc"
+  "recordsSha256": "839b1366e21227deb92c78b3b9cc6df441172a403677f0f482ba258b86f0f97b"
 }

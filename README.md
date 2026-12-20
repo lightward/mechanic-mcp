@@ -1,13 +1,13 @@
 # mechanic-mcp
 
-Version 0.2.2 refreshes the offline documentation and task library. The [preview guide](https://learn.mechanic.dev/core/tasks/previews) explains when a copy of an email is sent. The [Data Processing Addendum](https://learn.mechanic.dev/platform/policies/dpa) lists the current providers. Restart your MCP client after upgrading to use the new snapshot.
+Version 0.3.0 keeps public guides and the Task library up to date between releases. Upgrade and restart once. The bundled snapshot is still available without an internet connection. To prevent automatic public downloads, set `MECHANIC_OFFLINE=1` before starting the server.
 
 The Form validator still supports product and variant metafields in dynamic headings, calendar validation in batch codes and inline confirmation links. Use the `gift-batch` Form guide example and verify the collection in the builder.
 
-Mechanic MCP server for the task library and docs. Built for writing and customizing Mechanic tasks (Shopify automation app: https://apps.shopify.com/mechanic). Offline by default (bundled data), serving public URLs for tasks (https://tasks.mechanic.dev) and docs (https://learn.mechanic.dev).
+Mechanic MCP server for the task library and docs. Built for writing and customizing Mechanic tasks (Shopify automation app: https://apps.shopify.com/mechanic). Searches locally and returns public URLs for tasks (https://tasks.mechanic.dev) and docs (https://learn.mechanic.dev).
 
 ## User guide
-- Requirements: Node.js (22 or newer recommended), MCP-capable client (Cursor, Claude Desktop, Codex, Gemini CLI, etc.).
+- Requirements: Node.js (22.2 or newer recommended), MCP-capable client (Cursor, Claude Desktop, Codex, Gemini CLI, etc.).
 - What you can ask: find tasks; fetch task code (subscriptions + script/JS blocks); find docs; suggest similar tasks; get doc content; help writing or customizing Mechanic tasks.
 - Setup (use `npx @lightward/mechanic-mcp@latest`):
   - Cursor:
@@ -45,12 +45,22 @@ Mechanic MCP server for the task library and docs. Built for writing and customi
   - `get_task` (tasks only): script + subscriptions + options + JS blocks; not full JSON.
   - `get_doc` (docs only): full markdown.
   - `similar_tasks`: related tasks by tags/subscriptions/title.
-  - `refresh_index`: the packaged server keeps its bundled snapshot. Restart with the latest package for a new snapshot. Follow the Learn link for the current page.
+  - `refresh_index`: check both public sources now. Reports the revision or bundled fallback, update, failure or rate limit for each source.
 - Usage notes: cite public URLs (no local paths/.md); prefer GraphQL in code; for library tasks, share the subscriptions and relevant script or JavaScript.
+
+## Updating public content
+
+The server starts with local data. It checks Learn and the public [Task library](https://github.com/lightward/mechanic-tasks) in the background on startup and every five minutes. Allow one check interval after each source publishes, plus download time. Use `refresh_index` to check immediately. A running client sees new, edited and removed entries without restarting. An existing conversation can still contain earlier answers.
+
+- Learn publishes Markdown with the site. MCP checks the revision and SHA-256 in the response to [docs-version.json](https://learn.mechanic.dev/docs-version.json) before accepting a new bundle.
+- MCP checks the main commit at api.github.com and reads public Task JSON in memory from its matching archive at codeload.github.com. It never runs Task scripts or installs Tasks. GitHub may limit unauthenticated requests from shared networks.
+- Update requests go to those hosts without prompts, searches, shop credentials or account data. As with any HTTPS request, the hosts see network metadata including your IP. Your AI client still sees tool arguments and results.
+- A failed download keeps that source's last usable copy. Validated public data is cached in `$XDG_CACHE_HOME/mechanic-mcp/v1` (defaults to `~/.cache/mechanic-mcp/v1`). On a read-only filesystem updates last for the session. A missing or damaged cache falls back to the package.
+- Set `MECHANIC_OFFLINE=1` to disable public downloads, including manual refresh. This does not disable separately enabled shop tools. The writing guides and local validators remain part of the package.
 
 ## Offline writing guides and checks
 
-In MCP 0.2.0 and later, use the npm setup above and restart your client. No shop token is needed for writing guides or local checks. The server searches a snapshot of public documentation and library Tasks. It cannot list a shop’s Tasks. [Ask Mechanic](https://learn.mechanic.dev/app/ask-mechanic) can show that list privately in the app. A connected [CLI](https://learn.mechanic.dev/resources/mechanic-cli) can list installed Tasks under its own API token permissions.
+In MCP 0.2.0 and later, use the npm setup above and restart your client. No shop token is needed for writing guides or local checks. The server searches a local copy of public documentation and library Tasks. It cannot list a shop’s Tasks. [Ask Mechanic](https://learn.mechanic.dev/app/ask-mechanic) can show that list privately in the app. A connected [CLI](https://learn.mechanic.dev/resources/mechanic-cli) can list installed Tasks under its own API token permissions.
 
 Use `get_task_writing_guide` for the bundled Task skill. Omit `section` for the guide, use `core` for the short instructions or choose a filename from the returned references. The server verifies the bundled SHA-256 at startup. Each guide reports its version and SHA-256 for comparison with the CLI and Ask Mechanic.
 
@@ -139,14 +149,15 @@ A confirmed result reports the new state. A pending result has `active: null` be
 - Bundled data: `dist/data/index.json.gz`, `records.json.gz`, `manifest.json` (users don’t need source repos).
 - Reproduce the release data offline after `npm ci` with `node scripts/restore-release-data.mjs`, then `npm run build`. The script checks the public records against the pinned manifest before rebuilding the search index. CI uses the same files.
 - For a new snapshot, export the canonical public Markdown from a verified Learn build into a clean subdirectory of the matching mechanic-docs checkout. Use paths relative to the public root, with `README.md` for the home page. Set `MECHANIC_DOCS_PATH` to the export and `MECHANIC_TASKS_PATH` to the matching public task library checkout. Run `npm run build:data`. Verify both source revisions, page and task counts, and the changed records before copying `dist/data/records.json.gz` and `dist/data/manifest.json` to `scripts/release/`. Repeat the offline build and compare the results.
-- Run `npm run test:authoring-suite` for the offline guides, portable validators, schema dialect and all staging tools. The shop tests use real MCP stdio with synthetic credentials and a loopback API. Pull requests use a small synthetic index. With the full bundled index, also run `npm run test:smoke`, `npm run test:smoke-doc` and `npm run test:smoke-task`.
+- Run `npm run test:updates` for public refresh tests and `npm run test:authoring-suite` for the offline guides, portable validators, schema dialect and all staging tools. The shop tests use real MCP stdio with synthetic credentials and a loopback API. Pull requests use a small synthetic index. With the full bundled index, also run `npm run test:smoke`, `npm run test:smoke-doc` and `npm run test:smoke-task`.
 - Publish: bump version, `npm publish` (use `--access public` for scoped packages).
 
 ## Env (optional)
-- `MECHANIC_DATA_PATH` (default `dist/data`), `MECHANIC_DOCS_PATH`, `MECHANIC_TASKS_PATH`, repo URLs/branches, sync interval.
+- `MECHANIC_SYNC_MINUTES` sets the interval from 1 to 1440 minutes (default 5). Use Node 22.2 or newer for the Task archive checksum.
+- `MECHANIC_DATA_PATH` pins a local snapshot. Custom source paths or repo URLs also disable the public updater. With no bundled data, these development setups can still rebuild from local source repositories.
 
 ## Runtime
-- Loads bundled index/records from `MECHANIC_DATA_PATH`; `refresh_index` rebuilds if you opt in. Stdio transport; TF-IDF search with fuzzy + pagination; no network calls for search/resources.
+- Stdio transport with local TF-IDF search, fuzzy matching and pagination. Network refreshes are independent of searches and resource reads.
 
 ## Shop automation summaries (opt-in)
 

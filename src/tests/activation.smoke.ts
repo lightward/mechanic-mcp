@@ -106,7 +106,7 @@ async function run(capabilities: ClientCapabilities, test: (client: Client) => P
     return reply;
   });
   const transport = new StdioClientTransport({
-    command: process.execPath, args: ['--import', preload, 'dist/index.js'], env, stderr: 'pipe',
+    command: process.execPath, args: ['--import', preload, 'dist/index.js'], env: { ...env, MECHANIC_OFFLINE: '1' }, stderr: 'pipe',
   });
   let log = '';
   transport.stderr?.on('data', chunk => log += chunk);

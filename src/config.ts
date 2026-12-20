@@ -11,6 +11,8 @@ export interface ServerConfig {
   docs: RepoConfig;
   tasks: RepoConfig;
   syncIntervalMinutes: number;
+  offline: boolean;
+  customData: boolean;
   index: {
     maxDocs: number;
   };
@@ -33,6 +35,7 @@ function resolvePath(value: string | undefined, fallback: string): string {
 
 export function loadConfig(): ServerConfig {
   const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+  const interval = Number(env.MECHANIC_SYNC_MINUTES);
   const projectRoot = path.resolve(moduleDir, '..');
 
   return {
@@ -46,7 +49,10 @@ export function loadConfig(): ServerConfig {
       branch: env.MECHANIC_TASKS_BRANCH || 'main',
       localPath: resolvePath(env.MECHANIC_TASKS_PATH, path.resolve(projectRoot, 'mechanic-tasks')),
     },
-    syncIntervalMinutes: Number(env.MECHANIC_SYNC_MINUTES || 30),
+    syncIntervalMinutes: Number.isFinite(interval) && interval >= 1 && interval <= 1440 ? interval : 5,
+    offline: ['1', 'true'].includes(env.MECHANIC_OFFLINE?.toLowerCase() ?? ''),
+    customData: Boolean(env.MECHANIC_DATA_PATH || env.MECHANIC_DOCS_PATH || env.MECHANIC_TASKS_PATH ||
+      env.MECHANIC_DOCS_REPO_URL || env.MECHANIC_TASKS_REPO_URL),
     index: {
       maxDocs: Number(env.MECHANIC_INDEX_MAX_DOCS || 20000),
     },
