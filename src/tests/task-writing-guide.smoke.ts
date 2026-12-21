@@ -10,7 +10,7 @@ const filenames = Object.keys(references).sort();
 const payload = { name, version, core, guide, references: Object.fromEntries(filenames.map(key => [key, references[key]])) };
 assert.equal(createHash('sha256').update(JSON.stringify(payload)).digest('hex'), sha256);
 assert(guide.includes(core));
-assert(filenames.length > 0);
+assert(filenames.includes('shop-events.md'));
 
 const client = new Client({ name: 'skill-smoke', version: '1' });
 const tool = 'get_task_writing_guide';
