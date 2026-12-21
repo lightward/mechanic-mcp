@@ -81,16 +81,34 @@ function skill(files: Files, base: Task | Guide) {
   return { root, source, guide, refs, version: header[2] };
 }
 
-function readTask(files: Files) {
+// Only content patches may change during a session. Cache and refresh use
+// the same installed reference set, and an accepted patch cannot go backwards.
+function taskPatch(version: string) {
+  const parts = /^(\d+\.\d+)\.(0|[1-9]\d*)$/.exec(version);
+  const base = bundledWriters.task.version;
+  if (!parts || parts[1] !== base.slice(0, base.lastIndexOf('.')))
+    throw Error('Incompatible Task version');
+  return BigInt(parts[2]);
+}
+
+function readTask(files: Files, current: Task) {
   const { root, source: guide, refs, version } = skill(files, bundledWriters.task);
   const core = guide.match(/^## Writing and testing a Task\n[\s\S]+?(?=^## )/m)?.[0].trim();
   const references = Object.fromEntries(refs.filter(f => /^[a-z0-9-]+\.md$/.test(f)).map(f => [f, text(files, root + f)]));
-  if (!Object.keys(references).length) throw Error('Missing Task references');
+  if (!core || Buffer.byteLength(core) > 16 * 1024 || Buffer.byteLength(guide) > 64 * 1024)
+    throw Error('Incompatible Task guide');
+  const expected = Object.keys(bundledWriters.task.references);
+  if (refs.filter(file => file.endsWith('.md')).length !== expected.length || expected.some(file =>
+      !references[file]?.trim() || Buffer.byteLength(references[file]) > 64 * 1024))
+    throw Error('Incompatible Task references');
   for (const [, file] of guide.matchAll(/references\/([\w.-]+\.md)/g)) {
     if (!Object.hasOwn(references, file)) throw Error('Unknown Task reference');
   }
   const payload = { name: bundledWriters.task.name, version, core, guide, references };
-  return taskWriter({ ...payload, sha256: checksum(payload) });
+  const task = taskWriter({ ...payload, sha256: checksum(payload) });
+  if (task.sha256 !== current.sha256 && taskPatch(version) <= taskPatch(current.version))
+    throw Error('Stale Task patch');
+  return task;
 }
 
 function readPortable(files: Files, kind: Kind) {
@@ -146,7 +164,7 @@ function verifySources(files: Files) {
     throw Error('Unreviewed skill files');
 }
 
-export async function readWriters(bytes: Buffer, expected?: string) {
+export async function readWriters(bytes: Buffer, expected?: string, current = bundledWriters.task) {
   if (bytes.length > maxBytes) throw Error('Writer archive too large');
   const zip = await fromBufferPromise(bytes, { strictFileNames: true, lazyEntries: true });
   const revision = zip.comment;
@@ -175,7 +193,7 @@ export async function readWriters(bytes: Buffer, expected?: string) {
     zip.close();
   }
   verifySources(files);
-  const writers = { task: readTask(files), form: readPortable(files, 'form'), function: readPortable(files, 'function') };
+  const writers = { task: readTask(files, current), form: readPortable(files, 'form'), function: readPortable(files, 'function') };
   return { revision, writers };
 }
 
@@ -196,7 +214,7 @@ export async function openWriters(dir: string, offline: boolean) {
       const revision = await publicRevision(repo);
       if (revision === current.revision) return 'current';
       const { bytes } = await get('https://codeload.github.com/' + repo + '/zip/' + revision, maxBytes, 'application/zip');
-      const next = await readWriters(bytes, revision);
+      const next = await readWriters(bytes, revision, current.writers.task);
       if (await publicRevision(repo) !== revision) throw Error('Skill release changed');
       current = next;
       for (const notify of listeners) notify();

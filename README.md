@@ -1,6 +1,6 @@
 # mechanic-mcp
 
-Version 0.3.0 refreshes Learn and the Task library. This unreleased update also refreshes writing guides and Form and Function starters. Upgrade and restart once. The bundled snapshot is still available without an internet connection. To prevent automatic public downloads, set `MECHANIC_OFFLINE=1` before starting the server.
+Version 0.4.0 refreshes writing guides and Form and Function starters alongside Learn and the Task library. Upgrade and restart once. The bundled snapshot is still available without an internet connection. To prevent automatic public downloads, set `MECHANIC_OFFLINE=1` before starting the server.
 
 The Form validator still supports product and variant metafields in dynamic headings, calendar validation in batch codes and inline confirmation links. Use the `gift-batch` Form guide example and verify the collection in the builder.
 
@@ -64,7 +64,7 @@ The server starts with local data. It checks Learn, the [Task library](https://g
 
 In MCP 0.2.0 and later, use the npm setup above and restart your client. No shop token is needed for writing guides or local checks. The server searches a local copy of public documentation and library Tasks. It cannot list a shop’s Tasks. [Ask Mechanic](https://learn.mechanic.dev/app/ask-mechanic) can show that list privately in the app. A connected [CLI](https://learn.mechanic.dev/resources/mechanic-cli) can list installed Tasks under its own API token permissions.
 
-Use `get_task_writing_guide` for the current Task skill. Omit `section` for the guide, use `core` for the short instructions or choose a filename from the returned references. The server verifies the bundled SHA-256 at startup. Each guide reports its version and SHA-256 for comparison with the CLI and Ask Mechanic.
+Before writing or editing a Task, call `get_task_writing_guide` with `{"section":"core"}`. Startup instructions stay short so the client can load the current guide on demand. Omit `section` for the full guide or request a reference by filename. Use `shop-events.md` for ShopifyQL events and custom webhook setup. MCP accepts Task content patches within the installed major and minor version (currently 1.1.x) with the same reference filenames. An incompatible download or a rollback keeps the last verified copy. An incompatible cache falls back to the package. The server verifies the bundled SHA-256 at startup. Each guide reports its version and SHA-256 for comparison with the CLI and Ask Mechanic.
 
 The Form and Function guides and validators work offline without a shop or token. Use synthetic inputs because your MCP client and model see the arguments and reports.
 

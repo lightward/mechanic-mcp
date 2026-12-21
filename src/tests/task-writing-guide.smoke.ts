@@ -18,8 +18,12 @@ const call = (args: Record<string, unknown>) => client.callTool({ name: tool, ar
 try {
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1', MECHANIC_DATA_PATH: 'dist/data' } }));
   const instructions = client.getInstructions() ?? '';
-  for (const part of [name, version, sha256, core, tool]) assert(instructions.includes(part));
-  assert(!instructions.includes(guide), 'Only the core belongs in the initial instructions');
+  const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(client.getServerVersion()?.version, pkg.version);
+  assert.match(instructions, /get_task_writing_guide.*"section":"core"/);
+  for (const part of [sha256, core, guide, references['shop-events.md']]) {
+    assert(!instructions.includes(part), 'Load the current guide and its metadata on demand');
+  }
   const { tools } = await client.listTools();
   assert(!tools.some(t => t.name.includes('task_draft')));
   const registered = tools.find(t => t.name === tool);
