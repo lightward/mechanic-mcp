@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: lightward/mechanic-skills
-          ref: a63e0d140147c904aa853dad017fb11f2463d627
+          ref: 18b92eaadb3ec979035583b5d782552c3e6ed946
           persist-credentials: false
           path: contract
       - uses: actions/setup-node@v6
