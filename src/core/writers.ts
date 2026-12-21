@@ -85,7 +85,8 @@ function readTask(files: Files) {
   const { root, source: guide, refs, version } = skill(files, bundledWriters.task);
   const core = guide.match(/^## Writing and testing a Task\n[\s\S]+?(?=^## )/m)?.[0].trim();
   const references = Object.fromEntries(refs.filter(f => /^[a-z0-9-]+\.md$/.test(f)).map(f => [f, text(files, root + f)]));
-  if (!Object.keys(references).length) throw Error('Missing Task references');
+  // The Task guide tool advertises this section even after a refresh.
+  if (!references['shopify-watch-fields.md']) throw Error('Missing Shopify watch catalog');
   for (const [, file] of guide.matchAll(/references\/([\w.-]+\.md)/g)) {
     if (!Object.hasOwn(references, file)) throw Error('Unknown Task reference');
   }

@@ -39,6 +39,7 @@ function release(t, id, broken = '') {
     if (kind === 'task') {
       add(name + '/SKILL.md', header + '## Writing and testing a Task\n' + id + '\n## More\nreferences/' + id + '.md');
       add(prefix + id + '.md', 'Task reference ' + id);
+      if (broken !== 'watches') add(prefix + 'shopify-watch-fields.md', bundledWriters.task.references['shopify-watch-fields.md']);
     } else {
       add(name + '/SKILL.md', header + kind + ' ' + id);
       const writer = bundledWriters[kind];
@@ -80,9 +81,9 @@ test('reject unreviewed, incompatible, corrupt and mixed releases without changi
   assert.match(await source.refresh(), /updated/);
   const current = source.get();
   assert.deepEqual(current.form().families, ['alpha']);
-  for (const reason of ['example', 'schema', 'lock']) {
+  for (const reason of ['example', 'schema', 'lock', 'watches']) {
     candidate = release(t, 'beta', reason);
-    await assert.rejects(readWriters(candidate.zip), /Incompatible starter|Update MCP|Unreviewed/);
+    await assert.rejects(readWriters(candidate.zip), /Incompatible starter|Update MCP|Unreviewed|Missing Shopify watch catalog/);
     assert.match(await source.refresh(), /incompatible/);
     assert.equal(source.get(), current);
   }
@@ -126,6 +127,9 @@ test('a running MCP server updates all three tools on the timer and on demand', 
   }));
   t.after(() => client.close());
   const call = (name, args = {}) => client.callTool({ name, arguments: args });
+  const startup = client.getInstructions();
+  assert.match(startup, /get_task_writing_guide.*"section":"core"/);
+  assert(!startup.includes(bundledWriters.task.core));
   async function verify(id, family) {
     for (let i = 0; i < 80; i++) {
       const { tools } = await client.listTools();
@@ -133,8 +137,12 @@ test('a running MCP server updates all three tools on the timer and on demand', 
       if (fields('form').family.enum.includes(id)) {
         assert.deepEqual(fields('form').family.enum, [id]);
         assert.deepEqual(fields('function').family.enum, [family]);
-        assert.deepEqual(fields('task').section.enum, ['core', 'guide', id + '.md']);
+        assert.deepEqual(fields('task').section.enum, ['core', 'guide', id + '.md', 'shopify-watch-fields.md']);
+        const { structuredContent: core } = await call('get_task_writing_guide', { section: 'core' });
+        assert.equal(core.instructions, '## Writing and testing a Task\n' + id);
+        assert.equal(client.getInstructions(), startup);
         const result = await call('get_task_writing_guide', { section: id + '.md' });
+        assert.equal(result.structuredContent.sha256, core.sha256);
         assert.equal(result.structuredContent.instructions, 'Task reference ' + id);
         for (const kind of ['form', 'function']) {
           const guide = await call('get_' + kind + '_writing_guide', { family: kind === 'form' ? id : family });
@@ -157,4 +165,15 @@ test('a running MCP server updates all three tools on the timer and on demand', 
   publish('gamma');
   assert.match((await call('refresh_index')).content[0].text, /Writing guides: (current|updated)/);
   await verify('gamma', 'discount');
+
+  // A fresh offline session should use the verified cache rather than the packaged baseline.
+  const offline = new Client({ name: 'offline', version: '1' });
+  await offline.connect(new StdioClientTransport({
+    command: process.execPath, args: ['dist/index.js'], stderr: 'pipe',
+    env: { HOME: dir, XDG_CACHE_HOME: dir, MECHANIC_OFFLINE: '1' },
+  }));
+  t.after(() => offline.close());
+  assert.equal(offline.getInstructions(), startup);
+  const cached = await offline.callTool({ name: 'get_task_writing_guide', arguments: { section: 'core' } });
+  assert.equal(cached.structuredContent.instructions, '## Writing and testing a Task\ngamma');
 });

@@ -64,7 +64,11 @@ The server starts with local data. It checks Learn, the [Task library](https://g
 
 In MCP 0.2.0 and later, use the npm setup above and restart your client. No shop token is needed for writing guides or local checks. The server searches a local copy of public documentation and library Tasks. It cannot list a shop’s Tasks. [Ask Mechanic](https://learn.mechanic.dev/app/ask-mechanic) can show that list privately in the app. A connected [CLI](https://learn.mechanic.dev/resources/mechanic-cli) can list installed Tasks under its own API token permissions.
 
-Use `get_task_writing_guide` for the current Task skill. Omit `section` for the guide, use `core` for the short instructions or choose a filename from the returned references. The server verifies the bundled SHA-256 at startup. Each guide reports its version and SHA-256 for comparison with the CLI and Ask Mechanic.
+For a Shopify field change, call `get_task_writing_guide` with `{"section":"shopify-watch-fields.md"}` to see the supported topics and exact field names. The catalog works offline. Confirm availability in the shop before using a watch.
+
+Before writing, editing or debugging a Task, call `get_task_writing_guide` with `{"section":"core"}`. Request a reference by filename as needed, or omit `section` for the full skill. Each response includes the skill version and SHA-256 for comparison with the CLI and Ask Mechanic.
+
+The startup message only points to the tool. Each call reads the latest verified local skill, so a running client picks up successful refreshes without restarting. Use `refresh_index` to check for a new release immediately. Offline, MCP uses the last verified cache or the bundled skill on a fresh install. No separate skill installation is required.
 
 The Form and Function guides and validators work offline without a shop or token. Use synthetic inputs because your MCP client and model see the arguments and reports.
 

@@ -7,13 +7,10 @@ const metadata = z.object({
   version: z.string().min(1),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 });
-// Keep the server's initial instructions under package release control.
-const { name, version, sha256, core } = bundledWriters.task;
-export const taskWritingInstructions = [
-  `Bundled baseline: ${name} ${version} (SHA-256 ${sha256})`,
-  core,
-  'Use get_task_writing_guide for current Task instructions and references before authoring.',
-].join('\n');
+// Clients keep the startup text for the session. The guide can change while it runs.
+export const taskWritingInstructions =
+  'Before writing, editing or debugging a Mechanic Task, call get_task_writing_guide with {"section":"core"}. ' +
+  'Consult the current skill and load relevant references by filename.';
 
 export function registerTaskWritingGuide(mcp: McpServer, writers?: WriterSource) {
   const read = () => (writers?.get() ?? bundledWriters).task;
@@ -23,7 +20,7 @@ export function registerTaskWritingGuide(mcp: McpServer, writers?: WriterSource)
   const tool = mcp.registerTool(
     'get_task_writing_guide',
     {
-      description: 'Read the current local Mechanic Task writing skill. Omit section for the full guide, or choose core or one reference filename.',
+      description: 'Read the latest verified Mechanic Task writing skill. Start with core, request a reference by filename or omit section for the full guide. Use shopify-watch-fields.md for Shopify field changes.',
       annotations: { readOnlyHint: true, openWorldHint: false },
       inputSchema: schema(),
       outputSchema: metadata.extend({

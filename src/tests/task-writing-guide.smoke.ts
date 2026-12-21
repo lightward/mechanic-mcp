@@ -11,6 +11,10 @@ const payload = { name, version, core, guide, references: Object.fromEntries(fil
 assert.equal(createHash('sha256').update(JSON.stringify(payload)).digest('hex'), sha256);
 assert(guide.includes(core));
 assert(filenames.includes('shop-events.md'));
+const watchSection = 'shopify-watch-fields.md';
+assert(filenames.includes(watchSection));
+assert(core.includes(watchSection));
+assert(!core.includes(references[watchSection]), 'Load watch paths on demand');
 
 const client = new Client({ name: 'skill-smoke', version: '1' });
 const tool = 'get_task_writing_guide';
@@ -18,8 +22,10 @@ const call = (args: Record<string, unknown>) => client.callTool({ name: tool, ar
 try {
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['dist/index.js'], env: { MECHANIC_OFFLINE: '1', MECHANIC_DATA_PATH: 'dist/data' } }));
   const instructions = client.getInstructions() ?? '';
-  for (const part of [name, version, sha256, core, tool]) assert(instructions.includes(part));
-  assert(!instructions.includes(guide), 'Only the core belongs in the initial instructions');
+  assert.match(instructions, /get_task_writing_guide.*"section":"core"/);
+  for (const part of [sha256, core, guide, references[watchSection]]) {
+    assert(!instructions.includes(part), 'Load the current Task skill and its metadata on demand');
+  }
   const { tools } = await client.listTools();
   assert(!tools.some(t => t.name.includes('task_draft')));
   const registered = tools.find(t => t.name === tool);
