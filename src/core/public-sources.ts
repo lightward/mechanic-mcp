@@ -108,7 +108,7 @@ export class Pause extends Error {
   constructor(readonly until: number) { super('Public source rate limited'); }
 }
 
-async function get(url: string, limit: number, accept = 'application/json') {
+export async function get(url: string, limit: number, accept = 'application/json') {
   const response = await fetch(url, {
     redirect: 'error', credentials: 'omit', cache: 'no-store',
     headers: { accept, 'user-agent': 'Mechanic-MCP' }, signal: AbortSignal.timeout(15000),
@@ -145,8 +145,8 @@ async function docsVersion() {
   return { revision, digest: digest.parse(headers.get('x-mcp-docs-sha256')) };
 }
 
-async function tasksVersion() {
-  const { bytes } = await get('https://api.github.com/repos/' + repo + '/commits/main', 128, 'application/vnd.github.sha');
+export async function publicRevision(repository: 'lightward/mechanic-tasks' | 'lightward/mechanic-skills') {
+  const { bytes } = await get('https://api.github.com/repos/' + repository + '/commits/main', 128, 'application/vnd.github.sha');
   return sha.parse(decoder.decode(bytes).trim());
 }
 
@@ -162,10 +162,10 @@ export async function update(source: Source, current?: Pick<Snapshot, 'revision'
         after.digest !== before.digest) throw Error('Guides changed during download');
     return snapshot;
   }
-  const revision = await tasksVersion();
+  const revision = await publicRevision(repo);
   if (revision === current?.revision) return null;
   const { bytes } = await get('https://codeload.github.com/' + repo + '/zip/' + revision, 16 * MiB, 'application/zip');
   const snapshot = await readLibrary(bytes, revision);
-  if (await tasksVersion() !== revision) throw Error('Library changed during download');
+  if (await publicRevision(repo) !== revision) throw Error('Library changed during download');
   return snapshot;
 }

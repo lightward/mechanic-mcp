@@ -1,52 +1,40 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { bundledWriters, type WriterSource } from '../core/writers.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
-// Read only the pinned skill shipped with this server. A requested section
-// selects an entry in memory and is never used as a path.
-const artifact = new URL('../../vendor/mechanic-task-writer.json', import.meta.url);
 const metadata = z.object({
   name: z.literal('mechanic-task-writer'),
   version: z.string().min(1),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 });
-const { core, guide, references, ...release } = metadata.extend({
-  core: z.string().min(1),
-  guide: z.string().min(1),
-  references: z.record(z.string(), z.string().min(1)),
-}).parse(JSON.parse(readFileSync(artifact, 'utf8')));
+// Clients keep the startup text for the session. The guide can change while it runs.
+export const taskWritingInstructions =
+  'Before writing, editing or debugging a Mechanic Task, call get_task_writing_guide with {"section":"core"}. ' +
+  'Consult the current skill and load relevant references by filename.';
 
-const filenames = Object.keys(references).sort();
-const payload = {
-  name: release.name, version: release.version, core, guide,
-  references: Object.fromEntries(filenames.map(key => [key, references[key]])),
-};
-if (createHash('sha256').update(JSON.stringify(payload)).digest('hex') !== release.sha256) {
-  throw new Error('Task writer bundle checksum mismatch.');
-}
-const sectionName = z.enum(['core', 'guide', ...filenames]);
-const title = `${release.name} ${release.version} (SHA-256 ${release.sha256})`;
-export const taskWritingInstructions = [
-  title,
-  core,
-  'Use get_task_writing_guide for the full Task skill or a specific reference when needed.',
-].join('\n');
-
-export function registerTaskWritingGuide(mcp: McpServer) {
-  mcp.registerTool(
+export function registerTaskWritingGuide(mcp: McpServer, writers?: WriterSource) {
+  const read = () => (writers?.get() ?? bundledWriters).task;
+  const schema = () => z.object({
+    section: z.enum(['core', 'guide', ...Object.keys(read().references)]).optional(),
+  }).strict();
+  const tool = mcp.registerTool(
     'get_task_writing_guide',
     {
-      description: 'Read the shared Mechanic Task writing skill offline. Omit section for the full guide, or choose core or one reference filename.',
+      description: 'Read the latest verified Mechanic Task writing skill. Start with core, request a reference by filename or omit section for the full guide. Use shop-events.md for ShopifyQL events and custom webhook setup.',
       annotations: { readOnlyHint: true, openWorldHint: false },
-      inputSchema: z.object({ section: sectionName.optional() }).strict(),
+      inputSchema: schema(),
       outputSchema: metadata.extend({
-        section: sectionName,
+        section: z.string(),
         instructions: z.string(),
         references: z.array(z.string()),
       }),
     },
     async ({ section = 'guide' }) => {
+      const { core, guide, references, ...release } = read();
+      if (section !== 'guide' && section !== 'core' && !Object.hasOwn(references, section))
+        throw Error('Unknown Task reference');
+      const filenames = Object.keys(references);
+      const title = `${release.name} ${release.version} (SHA-256 ${release.sha256})`;
       const instructions = section === 'guide' ? guide : section === 'core' ? core : references[section];
       return {
         content: [{ type: 'text', text: `${title} · ${section}\n\n${instructions}` }],
@@ -54,4 +42,5 @@ export function registerTaskWritingGuide(mcp: McpServer) {
       };
     },
   );
+  writers?.onChange(() => { tool.inputSchema = schema(); });
 }

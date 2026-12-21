@@ -1,6 +1,6 @@
 {
   "name": "@lightward/mechanic-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Mechanic MCP server for docs and task library search",
   "type": "module",
   "main": "dist/index.js",
@@ -34,7 +34,7 @@
     "test:smoke-guide": "node dist/tests/task-writing-guide.smoke.js",
     "test:smoke-authoring": "node dist/tests/portable-authoring.smoke.js",
     "test:staging-portable": "node dist/tests/portable-staging.smoke.js",
-    "test:updates": "node --test scripts/public-updates.test.mjs",
+    "test:updates": "node --test scripts/public-updates.test.mjs scripts/writer-updates.test.mjs",
     "test:authoring-suite": "npm run test:updates && node --test scripts/automation-access.test.mjs && npm run test:smoke-dialect && npm run test:smoke-guide && npm run test:smoke-authoring && npm run test:authoring && npm run test:staging-portable && npm run test:activation",
     "test:activation": "node dist/tests/activation.smoke.js"
   },

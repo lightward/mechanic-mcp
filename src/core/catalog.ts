@@ -27,20 +27,27 @@ export async function packageVersions(dir: string): Promise<Versions> {
   }
 }
 
-async function cached(dir: string, name: Source) {
+export async function readCache(dir: string, name: Source | 'writers') {
   try {
     const file = join(dir, name);
     const info = await stat(file);
     if (!info.isFile() || info.size > maxBytes + 65) return;
     const raw = await readFile(file);
-    return parseSnapshot(name, raw.subarray(65), raw.subarray(0, 64).toString());
+    return { bytes: raw.subarray(65), digest: raw.subarray(0, 64).toString() };
   } catch {
     // A missing, stale-format or damaged cache must never prevent offline startup.
     return undefined;
   }
 }
 
-async function save(dir: string, name: Source, copy: Snapshot) {
+async function cached(dir: string, name: Source) {
+  const raw = await readCache(dir, name);
+  if (raw) {
+    try { return parseSnapshot(name, raw.bytes, raw.digest); } catch { return undefined; }
+  }
+}
+
+export async function save(dir: string, name: Source | 'writers', copy: Pick<Snapshot, 'digest' | 'bytes'>) {
   const tmp = join(dir, name + '.' + randomUUID());
   try {
     await mkdir(dir, { recursive: true, mode: 0o700 });
