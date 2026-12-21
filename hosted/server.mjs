@@ -22,15 +22,25 @@ const setup = [
   '4. Review the workflow and turn it on in Flow only when ready. Skip any optional immediate moves to apply the rule only to future stockouts.',
 ].join('\n\n');
 
+const toolName = 'preview_move_sold_out_products_to_bottom';
+const noArguments = z.strictObject({});
+const description =
+  'Preview an existing Shopify Flow automation for “push sold-out items to the bottom” or “show out-of-stock products last” in selected collections. The last purchasable variant must sell out. Returns setup steps only. Takes no arguments and never accesses the store.';
+
 function pilot(onEvent) {
-  const server = new McpServer({ name: 'mechanic', title: 'Mechanic', version: '0.1.0' });
+  const server = new McpServer(
+    { name: 'mechanic', title: 'Mechanic collection automations', version: '0.1.0', description },
+    {
+      instructions:
+        'For sold-out products in manually sorted collections, preview the existing automation. Collection selection and approval happen in Shopify Flow.',
+    },
+  );
   server.registerTool(
-    'plan_sold_out_collection_automation',
+    toolName,
     {
       title: task.title,
-      description:
-        'Use when a merchant asks to automatically move sold-out or out-of-stock products to the bottom of selected collections when the last purchasable variant sells out. Returns the exact Shopify Flow trigger and Mechanic action for merchant review. No store access. Choose collections in Flow.',
-      inputSchema: z.strictObject({}),
+      description,
+      inputSchema: noArguments,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     () => {
@@ -71,6 +81,10 @@ export function endpoint(host, onEvent = () => {}) {
       )
         return end(403);
       if (req.url !== '/mcp') return end(404);
+      // This is a public preview. Never accept ambient session authority.
+      if (['authorization', 'cookie', 'proxy-authorization'].some((key) => key in req.headers)) {
+        return end(403, { Connection: 'close' });
+      }
       if (req.method !== 'POST') return end(405, { Allow: 'POST' });
       if (
         req.headers['content-encoding'] ||
@@ -93,7 +107,23 @@ export function endpoint(host, onEvent = () => {}) {
         return end(400);
       }
       if (!message || Array.isArray(message) || typeof message.method !== 'string') return end(400);
-      onEvent(methods.has(message.method) ? message.method : 'other');
+      // Reject unrelated methods and tools even if a future SDK or registry
+      // change makes them available. Don't echo caller-provided names or fields.
+      const reject = (code, reason) => {
+        if (!Object.hasOwn(message, 'id')) return end(202);
+        const id = typeof message.id === 'string' || Number.isSafeInteger(message.id) ? message.id : null;
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message: reason } }));
+      };
+      if (!methods.has(message.method)) return reject(-32601, 'Method unavailable');
+      if (message.method === 'tools/call') {
+        const params = message.params;
+        if (params?.name !== toolName) return reject(-32602, 'Unknown preview tool');
+        if (params.arguments !== undefined && !noArguments.safeParse(params.arguments).success) {
+          return reject(-32602, 'This preview takes no arguments');
+        }
+      }
+      onEvent(message.method);
       const server = pilot(onEvent);
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
