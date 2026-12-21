@@ -8,6 +8,8 @@ import test from 'node:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { bundledWriters, openWriters, readWriters } from '../dist/core/writers.js';
+import { save } from '../dist/core/catalog.js';
+import { hash } from '../dist/core/public-sources.js';
 import engine from '../vendor/authoring/engine.cjs';
 
 const main = 'https://api.github.com/repos/lightward/mechanic-skills/commits/main';
@@ -19,7 +21,9 @@ function temp(t) {
 }
 
 // Real Git archives with synthetic releases. No sibling checkout or network required.
-function release(t, id, broken = '') {
+const reference = 'mechanic-patterns-email.md';
+const patches = { alpha: '1.1.1', beta: '1.1.2', gamma: '1.1.3' };
+function release(t, id, broken = '', taskVersion = patches[id]) {
   const cwd = temp(t);
   const git = (...args) => execFileSync('git', args, { cwd, env: {
     PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_DEFAULT_HASH: 'sha1',
@@ -34,11 +38,16 @@ function release(t, id, broken = '') {
   };
   for (const kind of ['task', 'form', 'function']) {
     const name = 'mechanic-' + kind + '-writer';
-    const header = '---\nname: ' + name + '\nmetadata:\n  version: "1.0.1"\ndescription: Test\n---\n';
+    const version = kind === 'task' ? taskVersion : '1.0.1';
+    const header = '---\nname: ' + name + '\nmetadata:\n  version: "' + version + '"\ndescription: Test\n---\n';
     const prefix = name + '/references/';
     if (kind === 'task') {
-      add(name + '/SKILL.md', header + '## Writing and testing a Task\n' + id + '\n## More\nreferences/' + id + '.md');
-      add(prefix + id + '.md', 'Task reference ' + id);
+      add(name + '/SKILL.md', header + '## Writing and testing a Task\n' + id + '\n## More\nreferences/' + reference);
+      for (const [file, text] of Object.entries(bundledWriters.task.references)) {
+        if (file === 'shop-events.md' && broken === 'events') continue;
+        const content = broken === 'size' ? 'é'.repeat(32769) : 'Task reference ' + id;
+        add(prefix + file, file === reference ? content : text);
+      }
     } else {
       add(name + '/SKILL.md', header + kind + ' ' + id);
       const writer = bundledWriters[kind];
@@ -62,6 +71,19 @@ function release(t, id, broken = '') {
   return { revision, zip };
 }
 
+test('cached guides must be compatible with the installed Task release', async t => {
+  for (const version of ['1.0.0', '1.1.0', '1.2.0', '1.1.2-beta']) {
+    const dir = temp(t);
+    const { zip: bytes } = release(t, 'alpha', version === '1.0.0' ? 'events' : '', version);
+    assert(await save(dir, 'writers', { bytes, digest: hash(bytes) }));
+    for (const offline of [true, false]) {
+      const source = await openWriters(dir, offline);
+      assert.equal(source.get(), bundledWriters);
+      assert(source.get().task.references['shop-events.md']);
+    }
+  }
+});
+
 test('reject unreviewed, incompatible, corrupt and mixed releases without changing the offline copy', async t => {
   const dir = temp(t);
   const good = release(t, 'alpha');
@@ -80,9 +102,14 @@ test('reject unreviewed, incompatible, corrupt and mixed releases without changi
   assert.match(await source.refresh(), /updated/);
   const current = source.get();
   assert.deepEqual(current.form().families, ['alpha']);
-  for (const reason of ['example', 'schema', 'lock']) {
+  for (const reason of ['example', 'schema', 'lock', 'events', 'size']) {
     candidate = release(t, 'beta', reason);
-    await assert.rejects(readWriters(candidate.zip), /Incompatible starter|Update MCP|Unreviewed/);
+    await assert.rejects(readWriters(candidate.zip), /Incompatible starter|Update MCP|Unreviewed|Incompatible Task references/);
+    assert.match(await source.refresh(), /incompatible/);
+    assert.equal(source.get(), current);
+  }
+  for (const version of ['1.0.0', '1.1.0', '1.1.1', '1.2.0', '1.1.03']) {
+    candidate = release(t, 'beta', '', version);
     assert.match(await source.refresh(), /incompatible/);
     assert.equal(source.get(), current);
   }
@@ -126,6 +153,9 @@ test('a running MCP server updates all three tools on the timer and on demand', 
   }));
   t.after(() => client.close());
   const call = (name, args = {}) => client.callTool({ name, arguments: args });
+  const startup = client.getInstructions();
+  assert.match(startup, /get_task_writing_guide.*"section":"core"/);
+  assert(!startup.includes(bundledWriters.task.core));
   async function verify(id, family) {
     for (let i = 0; i < 80; i++) {
       const { tools } = await client.listTools();
@@ -133,8 +163,14 @@ test('a running MCP server updates all three tools on the timer and on demand', 
       if (fields('form').family.enum.includes(id)) {
         assert.deepEqual(fields('form').family.enum, [id]);
         assert.deepEqual(fields('function').family.enum, [family]);
-        assert.deepEqual(fields('task').section.enum, ['core', 'guide', id + '.md']);
-        const result = await call('get_task_writing_guide', { section: id + '.md' });
+        assert.deepEqual(fields('task').section.enum, ['core', 'guide', ...Object.keys(bundledWriters.task.references)]);
+        const { structuredContent: core } = await call('get_task_writing_guide', { section: 'core' });
+        assert.equal(core.instructions, '## Writing and testing a Task\n' + id);
+        assert.equal(client.getInstructions(), startup);
+        const events = await call('get_task_writing_guide', { section: 'shop-events.md' });
+        assert.equal(events.structuredContent.instructions, bundledWriters.task.references['shop-events.md']);
+        const result = await call('get_task_writing_guide', { section: reference });
+        assert.equal(result.structuredContent.sha256, core.sha256);
         assert.equal(result.structuredContent.instructions, 'Task reference ' + id);
         for (const kind of ['form', 'function']) {
           const guide = await call('get_' + kind + '_writing_guide', { family: kind === 'form' ? id : family });
@@ -153,8 +189,19 @@ test('a running MCP server updates all three tools on the timer and on demand', 
   await verify('beta', 'discount');
   for (const family of ['alpha', 'order-update'])
     assert((await call('get_form_writing_guide', { family })).isError);
-  assert((await call('get_task_writing_guide', { section: 'alpha.md' })).isError);
+
   publish('gamma');
   assert.match((await call('refresh_index')).content[0].text, /Writing guides: (current|updated)/);
   await verify('gamma', 'discount');
+
+  // A fresh offline session should use the verified cache rather than the packaged baseline.
+  const offline = new Client({ name: 'offline', version: '1' });
+  await offline.connect(new StdioClientTransport({
+    command: process.execPath, args: ['dist/index.js'], stderr: 'pipe',
+    env: { HOME: dir, XDG_CACHE_HOME: dir, MECHANIC_OFFLINE: '1' },
+  }));
+  t.after(() => offline.close());
+  assert.equal(offline.getInstructions(), startup);
+  const cached = await offline.callTool({ name: 'get_task_writing_guide', arguments: { section: 'core' } });
+  assert.equal(cached.structuredContent.instructions, '## Writing and testing a Task\ngamma');
 });

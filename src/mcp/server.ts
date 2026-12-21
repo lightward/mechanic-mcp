@@ -91,7 +91,7 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
   const mcp = new McpServer(
     {
       name: 'mechanic-mcp',
-      version: '0.3.0',
+      version: '0.4.0',
     },
     {
       capabilities: {
