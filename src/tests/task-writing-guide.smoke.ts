@@ -11,6 +11,10 @@ const payload = { name, version, core, guide, references: Object.fromEntries(fil
 assert.equal(createHash('sha256').update(JSON.stringify(payload)).digest('hex'), sha256);
 assert(guide.includes(core));
 assert(filenames.includes('shop-events.md'));
+const watchSection = 'shopify-watch-fields.md';
+assert(filenames.includes(watchSection));
+assert(core.includes(watchSection));
+assert(!core.includes(references[watchSection]), 'Load watch paths on demand');
 
 const client = new Client({ name: 'skill-smoke', version: '1' });
 const tool = 'get_task_writing_guide';

@@ -39,6 +39,7 @@ function release(t, id, broken = '') {
     if (kind === 'task') {
       add(name + '/SKILL.md', header + '## Writing and testing a Task\n' + id + '\n## More\nreferences/' + id + '.md');
       add(prefix + id + '.md', 'Task reference ' + id);
+      if (broken !== 'watches') add(prefix + 'shopify-watch-fields.md', bundledWriters.task.references['shopify-watch-fields.md']);
     } else {
       add(name + '/SKILL.md', header + kind + ' ' + id);
       const writer = bundledWriters[kind];
@@ -80,9 +81,9 @@ test('reject unreviewed, incompatible, corrupt and mixed releases without changi
   assert.match(await source.refresh(), /updated/);
   const current = source.get();
   assert.deepEqual(current.form().families, ['alpha']);
-  for (const reason of ['example', 'schema', 'lock']) {
+  for (const reason of ['example', 'schema', 'lock', 'watches']) {
     candidate = release(t, 'beta', reason);
-    await assert.rejects(readWriters(candidate.zip), /Incompatible starter|Update MCP|Unreviewed/);
+    await assert.rejects(readWriters(candidate.zip), /Incompatible starter|Update MCP|Unreviewed|Missing Shopify watch catalog/);
     assert.match(await source.refresh(), /incompatible/);
     assert.equal(source.get(), current);
   }
@@ -133,7 +134,7 @@ test('a running MCP server updates all three tools on the timer and on demand', 
       if (fields('form').family.enum.includes(id)) {
         assert.deepEqual(fields('form').family.enum, [id]);
         assert.deepEqual(fields('function').family.enum, [family]);
-        assert.deepEqual(fields('task').section.enum, ['core', 'guide', id + '.md']);
+        assert.deepEqual(fields('task').section.enum, ['core', 'guide', id + '.md', 'shopify-watch-fields.md']);
         const result = await call('get_task_writing_guide', { section: id + '.md' });
         assert.equal(result.structuredContent.instructions, 'Task reference ' + id);
         for (const kind of ['form', 'function']) {

@@ -23,7 +23,7 @@ export function registerTaskWritingGuide(mcp: McpServer, writers?: WriterSource)
   const tool = mcp.registerTool(
     'get_task_writing_guide',
     {
-      description: 'Read the current local Mechanic Task writing skill. Omit section for the full guide, or choose core or one reference filename.',
+      description: 'Read the current local Mechanic Task writing skill. Omit section for the full guide, or choose core or one reference filename. Use shopify-watch-fields.md for Shopify field changes.',
       annotations: { readOnlyHint: true, openWorldHint: false },
       inputSchema: schema(),
       outputSchema: metadata.extend({
