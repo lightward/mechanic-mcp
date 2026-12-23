@@ -28,3 +28,5 @@ jobs:
           npm run build:data
       - run: npm run build
       - run: npm run test:authoring-suite
+      - run: node --test hosted/server.test.mjs
+      - run: ./node_modules/.bin/eslint hosted/*.mjs
