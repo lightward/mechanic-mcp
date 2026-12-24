@@ -1,5 +1,7 @@
 # mechanic-mcp
 
+Version 0.4.2 supports rolling variant date windows in checkout validation. Set a fixed store date and sample variant dates to check both sides of midnight.
+
 Version 0.4.1 adds variant metafield prices and per-unit reductions to Function validation and preview. Use a decimal field in shop currency. The same value of 10 on an 18 item sets the price to 10 with `price` and reduces the price to 8 with `fixed`.
 
 Version 0.4.0 refreshes writing guides and Form and Function starters alongside Learn and the Task library. Upgrade and restart once. The bundled snapshot is still available without an internet connection. To prevent automatic public downloads, set `MECHANIC_OFFLINE=1` before starting the server.
