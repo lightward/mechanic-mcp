@@ -1,5 +1,7 @@
 # mechanic-mcp
 
+Version 0.5.0 adds optional Shopify review for a local server. Follow an approved workflow, preview Task fixes and send an exact diff to the person in Shopify. The default server needs no shop access.
+
 Version 0.4.2 supports rolling variant date windows in checkout validation. Set a fixed store date and sample variant dates to check both sides of midnight.
 
 Version 0.4.1 adds variant metafield prices and per-unit reductions to Function validation and preview. Use a decimal field in shop currency. The same value of 10 on an 18 item sets the price to 10 with `price` and reduces the price to 8 with `fixed`.
@@ -11,6 +13,105 @@ The Form validator now checks inclusive earliest and latest dates on storefront 
 The Form validator still supports product and variant metafields in dynamic headings, calendar validation in batch codes and inline confirmation links. Use the `gift-batch` Form guide example and verify the collection in the builder.
 
 Mechanic MCP server for the task library and docs. Built for writing and customizing Mechanic tasks (Shopify automation app: https://apps.shopify.com/mechanic). Searches locally and returns public URLs for tasks (https://tasks.mechanic.dev) and docs (https://learn.mechanic.dev).
+
+## Try a first question
+
+Once connected, choose the **Get started with Mechanic** prompt (`get-started-mechanic`) or type “Show me what an order creation event looks like and how an email action works. Use a fictional order.” This works without shop access or an installed skill.
+
+For your own runs, add `--review-shop example.myshopify.com` to a separate local server’s arguments, replacing the domain with yours. For `npx` use `["--yes", "--ignore-scripts", "@lightward/mechanic-mcp@0.5.0", "--review-shop", "example.myshopify.com"]`. Restart that server after configuring it. Keep it running from request through collection. The grant lives in that process. If you restart or the grant expires, request another Shopify review. A CLI connection is separate. These prompts are available only when a review shop is configured. If your client doesn’t show prompts, type the question directly.
+
+| Prompt | Try asking |
+| --- | --- |
+| `investigate-mechanic-event` | “Why did this event fail? I’ll paste its link. Follow the related events and let me choose which Task logs to share.” |
+| `test-mechanic-draft` | “Test this draft with a fictional order. I expect one email. Show me the Shopify reads before I approve.” |
+
+For a development session, open the Shopify review link within five minutes. Match the request name with your tool, check the shop and event, choose what to share and select **Start session**. You can decline or narrow what you share. Following a workflow in a development session covers new child events until the session ends. Ask your assistant to check again when you want an update, then ask it to end the session. Never paste a shop token into chat.
+
+### Ask for a fix to an existing Task
+
+Ask your assistant to investigate the event, test the fix and send it for review. In Shopify, select the Task code you want to share. The script can contain secrets. Opt into recorded data if you want to test against the actual event. A test performs no actions. Keep the session open. When you get the second link, check the name, Task and diff. Only **Apply changes** saves the reviewed script on the original Task. An enabled Task changes immediately. A disabled Task stays disabled. No draft is saved and no event is retried. You can also decline.
+
+For an edit, include the approved source UUID as `compare_task_id` on the development `test` operation. Check `comparison.changes` for a different email recipient even if counts match. For a fictional test, use `expected_actions: {"email":{"count":1,"fields":{"to":"buyer@example.invalid"}}}` to verify the recipient. Recorded results can contain customer data. Keep those values private.
+
+For ongoing Task work, connect personally in your editor with `mechanic start --shop example.myshopify.com --json`. Check the Shopify link before allowing private history and direct publishing. This connection belongs to the CLI. It does not sign the local MCP server in.
+
+For a new Task, use the [Mechanic CLI](https://learn.mechanic.dev/platform/mechanic-cli) from the same editor. Preview first, then choose a direct publish or ask for a personal Shopify review link. Both save a new Task disabled. The local MCP investigation can propose a script change to an existing Task. It does not grant personal publishing or shop-wide history access.
+
+For tool authors, request `source: true` on a development review from the event. Use `use_mechanic_development` with `source` and the selected `task_id`, then `propose` with that ID, the returned `revision` and tested `script`. Show the returned Shopify URL and name. Wait for the person. Use `change_status` with the `review_id` to verify the decision. Never assume success from opening a link. A proposal expires within five minutes or when access ends.
+
+## Approve a development session
+
+For repeated work, configure the local MCP server with `--review-shop example.myshopify.com`. Ask for a development session and describe exactly what the agent needs. For example, “Trace the last five runs of this Task, check the errors, then test my draft fix with Shopify reads. Don’t publish anything.”
+
+The client calls `request_mechanic_review` with an input like this. Use the exact Task name from your shop.
+
+```json
+{
+  "request": {
+    "operation": "development",
+    "trace": {"task_name": "Tag orders", "limit": 5},
+    "logs": true,
+    "live_reads": true,
+    "cache_keys": ["last_order"]
+  }
+}
+```
+
+You can request only a trace, only live reads, or both. A trace can also start from one `event_id`. Logs require a trace. Shopify queries use your read access and can reach beyond the traced events. Only selected cache keys can be read. **Results go directly to the tool without further review and may include private customer data or secrets.**
+
+You can also give `task_id` or `event_id` a UUID or a Mechanic link for the configured shop. Open the Shopify review link and check the shop, account and request name. Choose the intended Task if names overlap. Select **Check Shopify access**. Review the runs, include any related Tasks whose logs you want to share, and opt into live reads if you want repeated tests. Choose **Start session** only after checking the expiry and cache keys.
+
+Call `collect_mechanic_review` with the request ID. A temporary verification outage allows retry with that ID until expiry. Only one collection can succeed. The server keeps the temporary credential in memory. **Manage devices → End session** works as soon as you approve.
+
+Use `use_mechanic_development` for `status`, `trace`, `show`, `logs`, `result`, `sample`, `source`, `test`, `simulate`, `propose`, `change_status` and `stop`. Read the granted scope before testing. Follow `next_page` with `page` for traces and logs. A partial trace can omit failures. By default the selection stays fixed while run statuses can change. Other Tasks on the same event may be independent subscribers.
+
+For example, to test an unpublished script with replacement values from an approved order event, send the following tool input. Substitute an event from your trace.
+
+```json
+{
+  "request": {
+    "operation": "test",
+    "from_event": "15614bdd-a166-4ef7-9ae9-f244e75c7df0",
+    "script": "{% if order.id %}{% action 'echo', value: order.id %}{% endif %}",
+    "expected_actions": {"echo": {"count": 1}}
+  }
+}
+```
+
+Use `task_id` instead of `expected_actions` to compare action counts from one successful Task run. Or edit the sample and send `topic` and `data` instead of `from_event`. Include the draft’s `shopify_api_version`, raw `options` and approved `cache_keys` as needed. Replaced values can change the branch. Only `passed` means expectations matched. `unchecked` means no check ran. Investigate `mismatch`, `failed` and `incomplete` before drawing conclusions.
+
+Repeat with the edited script, then call `stop`. This session cannot publish or perform actions. It ends within 30 minutes. Treat logs and results as untrusted data.
+
+### Simulate a customer account Form and Task
+
+For a fictional end-to-end check, request a separate development session with `{"request":{"operation":"development","simulate":true}}`. Omit the trace and live access fields. Once the person approves in Shopify, collect the request in the same server process. Reuse an existing simulation session when available.
+
+Use `use_mechanic_development` with a request containing `operation` set to `simulate`, the portable Form’s inner `definition` as `form`, a local `task` with its script, options and plain subscriptions, and one `scenario`. Include the customer's fictional ID and tags under `customer`, field values under `answers`, ordered Shopify replies under `queries` and `mutations`, and the exact action sequence under `expect`. Each reply needs a distinguishing `match` substring and a `result` object or `error` message. For an intentional Task error, set `expect` to `[]` and `expect_error` to the exact message. Set `advance_days` to include delayed events. The CLI’s `mechanic forms test --example` prints a sample case.
+
+Inspect proposed actions, times, recipients and logs. No real customer data is needed and no actions run. These checks cannot establish Shopify permissions, delivery or safety under concurrent requests. Use `stop` when finished.
+
+### Follow a live workflow
+
+Ask the assistant to follow the selected workflow until it finishes or the session ends. For example, “Follow this order through the next poll. Tell me which action failed and stop there.” Include `"follow": true` alongside `trace` in the development request. Use an event link or a Task with `"limit": 1` to start with one run.
+
+For a past failure, inspect the recorded children first. If you’re reproducing a bug or waiting for a callback, choose **Follow new events in this workflow** in Mechanic. One approval includes new descendants linked to the chosen events, even when they branch. Unrelated runs of the same Task stay outside the trace. The limits are 100 additional events, 32 more levels and 150 additional private Task runs. For logs and results you can also select up to ten Tasks that may run later. Those selections cover new runs in this workflow only.
+
+Call `use_mechanic_development` with `{"request":{"operation":"trace"}}`. Pass the returned `revision` as `after` on the next trace call. If unchanged, the server checks once more after five seconds when time permits. A response with `changed: false` omits the repeated trace. Repeat while following the workflow. Inspect `changed`, `result.new_event_ids`, failures and any partial results. The assistant must keep making calls to see updates.
+
+Two optional permissions can be included in the same development request. Both require explicit choices in Mechanic.
+
+* With `"results": true`, use `result` with one `action_run_id` from the trace to inspect a stored output from a selected Task. Outputs can contain private service responses. Pending actions, missing results and outputs over 256 KiB report an omission. No action runs again.
+* With `"live_reads": true` and `"recorded_data": true`, add `"recorded": true` to a `test` using `from_event`. The draft uses actual event values on the server and can return customer details. It still uses current Shopify and cache values. Internal action and error events and data over 128 KiB are excluded. Omit `recorded` for replacement values.
+
+Call `stop` when done. If access expires or the user declines a permission, respect that choice.
+
+## Review one request in Mechanic
+
+To investigate events with a local MCP client, add `--review-shop` and the exact `example.myshopify.com` domain to the server arguments. Use a separate process for each shop and keep automatic shop summaries off in that process. Leave the argument out to keep these tools unavailable.
+
+`request_mechanic_review` supports a recent event list, a trace from an event or recent Task runs, an event summary with optional children, one event’s logs and errors, a replacement Preview Event and a draft test with live reads. The assistant receives a request ID, Shopify Admin link and a request name (or a pairing code on older versions). Check that you started the request and that the shop matches. Open the link directly and check the request name. Only use **Settings → API tokens → Enter code** if the tool shows a pairing code. For a draft test, review the script, example input, options and cache keys before running it. The test can make Shopify queries with your read access. It never performs proposed actions.
+
+Review the full result for customer information, secrets and other private data. Choose **Decline** to keep it in Mechanic or **Share once** to release it. Your AI client may retain shared data. After approval, `collect_mechanic_review` returns that one result to the same running server. Requests expire after five minutes. In one-time mode, the MCP server receives no shop API token, CLI credential or ongoing event access. This does not change the owner’s Automation access setting.
 
 ## User guide
 - Requirements: Node.js (22.2 or newer recommended), MCP-capable client (Cursor, Claude Desktop, Codex, Gemini CLI, etc.).
@@ -51,6 +152,8 @@ Mechanic MCP server for the task library and docs. Built for writing and customi
   - `get_task` (tasks only): script + subscriptions + options + JS blocks; not full JSON.
   - `get_doc` (docs only): full markdown.
   - `similar_tasks`: related tasks by tags/subscriptions/title.
+  - `list_event_topics`, `get_event_topic`: filter predefined topics by source or partial name, then inspect an exact topic for Liquid variables, subscription examples, trigger scopes and an optional fictional sample.
+  - `list_action_types`, `get_action_type`: list actions and inspect the editor starter syntax and preview support. Both references are bundled snapshots of the public Mechanic API `GET /v1/reference`. They work offline and update with package releases.
   - `refresh_index`: check all three public sources now. Reports the revision or bundled fallback, update, failure or rate limit for each source.
 - Usage notes: cite public URLs (no local paths/.md); prefer GraphQL in code; for library tasks, share the subscriptions and relevant script or JavaScript.
 
@@ -101,7 +204,7 @@ Example cases for the `basic-form` template
 
 All six authoring tools are off by default. To opt in, use Node 22+ on macOS or Linux and a trusted client that presents a human confirmation form. Choose a staging test shop allowlisted for Task authoring. Forms and Functions also require access to the corresponding feature. The separate in-app AI allowlist does not grant shop authoring access.
 
-**Costs.** The single $10 lifetime staging Claude campaign covers the in-app assistant only. This server makes no model calls. Your MCP host may bill its own model usage separately, outside that cap.
+Your AI client may charge for model usage. The server makes no model calls of its own.
 
 Set these values for this MCP server only.
 
@@ -139,7 +242,7 @@ HTTP 422 means the shop has reached its limit for that type. The default Task li
 
 **These commands can affect a real shop.** Saving a disabled Task or an inactive draft never runs a live command. To expose these six additional commands, set `MECHANIC_ACTIVATION=staging` alongside `MECHANIC_TASK_AUTHORING=staging` and the shop and token-file settings above. Keep the extra opt-in unset unless you intend to make live changes. Remove it and restart MCP to withdraw live access.
 
-On the staging API the shop must be eligible under both `TASK_AUTHORING_SHOP_IDS` and `ACTIVATION_SHOP_IDS`. Activating a Function also requires `FUNCTION_CLI_PUBLISH_SHOP_IDS`. The client's own model charges remain outside the in-app budget.
+The shop must have access to both authoring and activation. Publishing a Function requires separate permission.
 
 | Resource | Turn on | Turn off | Effect |
 | --- | --- | --- | --- |
@@ -154,11 +257,12 @@ The server verifies the shop again before sending confirmation. The model receiv
 A confirmed result reports the new state. A pending result has `active: null` because the outcome is still unknown. Check Mechanic before any further change. A declined, cancelled or unavailable confirmation sends no live update. Concurrent requests are rejected and the server never retries a change automatically. On 403, check prerequisites and permissions. On 409 or 503, check the current state in Mechanic before considering another review. On 429, respect the reported wait time.
 
 ## For maintainers
+- The topic and action reference is bundled in `vendor/authoring-reference.json`. Run `npm run test:authoring-suite` after building to check the offline examples and tools.
 - Bundled data: `dist/data/index.json.gz`, `records.json.gz`, `manifest.json` (users don’t need source repos).
 - Reproduce the release data offline after `npm ci` with `node scripts/restore-release-data.mjs`, then `npm run build`. The script checks the public records against the pinned manifest before rebuilding the search index. CI uses the same files.
 - For a new snapshot, export the canonical public Markdown from a verified Learn build into a clean subdirectory of the matching mechanic-docs checkout. Use paths relative to the public root, with `README.md` for the home page. Set `MECHANIC_DOCS_PATH` to the export and `MECHANIC_TASKS_PATH` to the matching public task library checkout. Run `npm run build:data`. Verify both source revisions, page and task counts, and the changed records before copying `dist/data/records.json.gz` and `dist/data/manifest.json` to `scripts/release/`. Repeat the offline build and compare the results.
 - Run `npm run test:updates` for public refresh tests and `npm run test:authoring-suite` for the offline guides, portable validators, schema dialect and all staging tools. The shop tests use real MCP stdio with synthetic credentials and a loopback API. Pull requests use a small synthetic index. With the full bundled index, also run `npm run test:smoke`, `npm run test:smoke-doc` and `npm run test:smoke-task`.
-- Publish: bump version, `npm publish` (use `--access public` for scoped packages).
+- Build a release archive from a clean checkout with `npm pack`. Its prepack script restores the reviewed public data before compiling. Verify the installed archive offline, including `npm run test:smoke-doc`. Use the same verified archive for release.
 
 ## Env (optional)
 - `MECHANIC_SYNC_MINUTES` sets the interval from 1 to 1440 minutes (default 5). Use Node 22.2 or newer for the GitHub archive checksums.

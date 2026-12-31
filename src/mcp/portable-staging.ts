@@ -71,6 +71,7 @@ async function preview(config: AuthoringConfig, kind: Kind, input: Input, signal
         'Create a new inactive ' + label + ' draft in the staging shop ' + shop + '?',
         form ? 'No webhook will be connected and no responses will be submitted.' :
           'No checkout rule will be published. Example cart results do not verify this shop’s products.',
+        ...(typeof verified.report.merchantReview === 'string' ? [verified.report.merchantReview] : []),
         'Review the exact settings and synthetic checks below.',
       ],
       review: 'cases' in input ? { ...review, cases: input.cases } : review,

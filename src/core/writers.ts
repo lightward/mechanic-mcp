@@ -70,7 +70,7 @@ function text(files: Files, path: string) {
 
 function skill(files: Files, base: Task | Guide) {
   const source = text(files, base.name + '/SKILL.md');
-  const header = source.match(/^---\nname: ([\w-]+)\nmetadata:\n  version: "([\w.-]+)"\n[\s\S]*?\n---\n/);
+  const header = source.match(/^---\nname: ([\w-]+)\nmetadata:\n {2}version: "([\w.-]+)"\n[\s\S]*?\n---\n/);
   if (!header || header[1] !== base.name || header[2].split('.')[0] !== base.version.split('.')[0])
     throw Error('Incompatible skill');
   const guide = source.slice(header[0].length).trim();

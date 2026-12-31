@@ -330,6 +330,17 @@ export function searchAdvanced(built: BuiltIndex, options: SearchOptions): Searc
     scored.push({ doc, score: scoredDoc.score, matches: scoredDoc.matches });
   });
 
+  // A long reference can repeat common words hundreds of times. For guide
+  // lookups, rank exact titles first, then titles containing every query term.
+  if (kind === 'doc' && tokens.length) {
+    const tier = scored.reduce((max, hit) => Math.max(max, hit.score), 0) + 1;
+    const title = query.trim().toLowerCase();
+    for (const hit of scored) {
+      if (hit.doc.raw.title.trim().toLowerCase() === title) hit.score += 2 * tier;
+      else if (tokens.every((token) => Object.hasOwn(hit.doc.tokenFreq.title, token))) hit.score += tier;
+    }
+  }
+
   scored.sort((a, b) => b.score - a.score);
 
   return scored.slice(offset, offset + limit).map(({ doc, score }) => ({

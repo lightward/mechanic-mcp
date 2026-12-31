@@ -1,3 +1,6 @@
+import { registerGettingStarted } from './getting-started.js';
+import { registerReview } from './review.js';
+import { registerReference } from './reference.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
@@ -82,6 +85,7 @@ export interface McpServerOptions {
   onDocsChanged?: (fn: () => void) => void;
   port?: number;
   authoring?: AuthoringConfig;
+  reviewShop?: string;
   automationAccess?: ReturnType<typeof automationConfig>;
 }
 
@@ -91,12 +95,13 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
   const mcp = new McpServer(
     {
       name: 'mechanic-mcp',
-      version: '0.4.2',
+      version: '0.5.0',
     },
     {
       capabilities: {
         resources: { listChanged: true },
         tools: {},
+        prompts: {},
       },
       instructions: [
         'Help developers write and customize Mechanic Tasks in Liquid, Forms and Shopify Functions.',
@@ -107,6 +112,10 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
         'Prefer Shopify GraphQL in code examples; REST is deprecated in Mechanic tasks.',
         'Recommend existing library tasks first; build new only if no close match.',
         'For library task code, return subscriptions + script/JS (relevant bits), not full JSON; include the public task URL.',
+        'Use get_event_topic and get_action_type for syntax and fictional samples. The get-started-mechanic prompt requires no credentials.',
+        ...(options.reviewShop
+          ? ['Review tools are configured for ' + options.reviewShop + '. Ask before requesting access. Only the person in Shopify can approve. For repeated tests or following one workflow, use a development session.']
+          : []),
         portableInstructions,
         taskWritingInstructions,
         ...(options.authoring ? [authoringInstructions] : []),
@@ -118,6 +127,9 @@ export async function startMcpServer(options: McpServerOptions): Promise<() => P
   registerTaskWritingGuide(mcp, options.writers);
   registerPortableAuthoring(mcp, options.writers);
   options.writers?.onChange(() => mcp.sendToolListChanged());
+  registerReference(mcp);
+  registerGettingStarted(mcp, options.reviewShop);
+  if (options.reviewShop) registerReview(mcp, options.reviewShop);
   if (options.automationAccess) registerAutomationAccess(mcp, options.automationAccess);
   if (options.authoring) registerAuthoringTools(mcp, options.authoring);
   if (options.authoring?.activation) registerActivationTools(mcp, options.authoring);
