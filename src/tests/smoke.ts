@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../config.js';
 import { hydrateStore, loadPrebuiltIndex, loadBundledRecords, searchStoreAdvanced } from '../core/engine.js';
-import type { ResourceKind } from '../types.js';
+import { buildIndex, searchAdvanced } from '../core/indexer.js';
+import type { DocRecord, ResourceKind } from '../types.js';
 
 async function run() {
   const config = loadConfig();
@@ -30,6 +31,20 @@ async function run() {
   // Doc search
   const docHits = searchAndAssert('subscription', 'doc');
   assert(docHits.some((h) => h.id.startsWith('doc:')), 'Expected doc hits');
+
+  // A title lookup should work even if a reference repeats the same words.
+  const guide = (title: string, content: string): DocRecord => ({
+    id: title, title, content, kind: 'doc', tags: [], headings: [title], path: '/', sourceUrl: '/',
+  });
+  const guides = buildIndex([
+    guide('Reference', 'order alerts '.repeat(250)),
+    guide('Staff order alerts', 'order alerts '.repeat(20)),
+    guide('Order alerts', 'Send an email'),
+  ]);
+  const lookup = { query: 'ORDER alerts', kind: 'doc' as const, limit: 1 };
+  assert.equal(searchAdvanced(guides, lookup)[0].title, 'Order alerts');
+  assert.equal(searchAdvanced(guides, { ...lookup, offset: 1 })[0].title, 'Staff order alerts');
+  assert.equal(searchAdvanced(guides, { ...lookup, query: 'alerts staff' })[0].title, 'Staff order alerts');
 
   // Filter-only via kind and pagination
   const paged = searchStoreAdvanced(store, {
