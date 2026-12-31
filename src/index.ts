@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { reviewShop } from './mcp/review.js';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { openCatalog, packageVersions } from './core/catalog.js';
@@ -15,13 +16,18 @@ async function bootstrap() {
     console.log('Usage: mechanic-mcp (runs MCP server on stdio)');
     console.log('Public updates every 5 minutes. MECHANIC_OFFLINE=1 disables them. MECHANIC_DATA_PATH pins local data.');
     console.log('Tools: search_tasks, search_docs, get_task, get_doc, similar_tasks, refresh_index.');
+    console.log('Try the get-started-mechanic prompt or ask for a fictional order using get_event_topic. No sign-in needed.');
     console.log('Offline writing guides for Tasks, Forms and Functions. Validate Forms and Functions locally.');
     console.log('Optional read-only automation summaries require shop owner permission and MECHANIC_AI_ACCESS=production.');
     console.log('Shop previews and saves require staging setup. Live changes need a separate opt-in. See README.');
+    console.log('Use --review-shop example.myshopify.com for one-time reviews or short development sessions.');
     process.exit(0);
   }
 
   const authoring = authoringConfig();
+  if (reviewShop(process.argv) && (authoring || automationConfig())) {
+    throw new Error('Use a separate MCP process for staff reviews and development sessions.');
+  }
   const config = loadConfig();
 
   const bundled = await loadBundledRecords(config.dataDir);
@@ -47,6 +53,7 @@ async function bootstrap() {
   const stop = await startMcpServer({
     authoring,
     automationAccess: automationConfig(),
+    reviewShop: reviewShop(process.argv),
     getStore: catalog?.getStore ?? (() => store),
     onDocsChanged: catalog?.onDocsChanged,
     writers,

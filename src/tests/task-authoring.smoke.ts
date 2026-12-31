@@ -18,7 +18,7 @@ const task = {
   subscriptions: [topic], subscriptions_template: topic, options: {},
   preview_event_definitions: [
     { description: 'Qualifies', event_attributes: { topic, data: { total_price: '200.00' } }, expected_actions: { email: { count: 1 } } },
-    { description: 'Below', event_attributes: { topic, data: { total_price: '1.00' } }, expected_actions: {} },
+    { description: 'Below', event_attributes: { topic, source: 'api', data: { total_price: '1.00' } }, expected_actions: {} },
   ],
 };
 const shop = 'example.myshopify.com';
@@ -30,7 +30,7 @@ const checks = [0, 1].map(definition_index => ({ status: 'passed', definition_in
 const preview = {
   status: 'passed', expectations: checks,
   summary: { events: 2, task_runs: 2, action_runs: 1, failed_task_runs: 0, failed_action_runs: 0 },
-  errors: {}, diagnostics: [], permissions: { required_by_preview: ['read_orders'] },
+  errors: {}, diagnostics: [{ code: 'shop_check_email', severity: 'info', message: 'Confirm recipients.' }], permissions: { required_by_preview: ['read_orders'] },
 };
 const review = { shop, task: normalized, task_id: null, before: null, preview };
 const checked = { ...review, review_token: receipt };
@@ -128,7 +128,7 @@ try {
       prompts++;
       const message = req.params.message;
       clean(message);
-      for (const fragment of [shop, task.name, 'disabled', 'read_orders', 'email', topic,
+      for (const fragment of [shop, task.name, 'disabled', 'read_orders', 'email', topic, 'Before enabling — Confirm recipients.',
         'preview_event_definitions', 'order.total_price', normalized.shopify_api_version]) {
         assert(message.includes(fragment), 'Missing confirmation context ' + fragment);
       }

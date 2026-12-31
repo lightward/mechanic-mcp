@@ -17,4 +17,5 @@ export interface Validation {
 export function formWritingGuide(family?: unknown): Guide;
 export function functionWritingGuide(family?: unknown): Guide;
 export function validateFormDraft(input: unknown, cases?: unknown): Validation;
+export function reviewFunction(rule: object): string | undefined;
 export function validateFunctionDraft(input: unknown): Validation;
